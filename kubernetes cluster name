@@ -1,0 +1,36 @@
+// DO NOT EDIT — Hidden mirror of $Dt_host_group_id (always select-all).
+// Purpose: Detect whether the user selected ALL values or specific ones.
+// DQL has no way to check if the select-all token (*) is active —
+// it always resolves to the actual values. So we compare:
+//   arraySize(array($Dt_host_group_id)) == arraySize(array($_Dt_host_group_id_all_values))
+// Sizes equal → all selected → null-dimension rows pass through.
+// Sizes differ → specific selection → strict filter (non-null match only).
+// All host groups from service metrics (request + messaging)
+// In short: no mirror = no way to tell "all selected" from "I manually 
+// checked every box."
+timeseries _c = count(dt.service.request.count, scalar: true),
+  by: { dt.smartscape.service, dt.host_group.id },
+  filter: isNotNull(dt.smartscape.service)
+    AND isNotNull(dt.host_group.id)
+| append [
+    timeseries _c2 = count(dt.service.messaging.publish.count, scalar: true),
+      by: { dt.smartscape.service, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(dt.host_group.id)
+  ]
+| append [
+    timeseries _c3 = count(dt.service.messaging.receive.count, scalar: true),
+      by: { dt.smartscape.service, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(dt.host_group.id)
+  ]
+| append [
+    timeseries _c4 = count(dt.service.messaging.process.count, scalar: true),
+      by: { dt.smartscape.service, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(dt.host_group.id)
+  ]
+| dedup dt.host_group.id
+| sort lower(dt.host_group.id) asc
+| fields dt.host_group.id
+| limit 1000000
