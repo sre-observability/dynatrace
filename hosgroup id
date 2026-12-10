@@ -1,0 +1,28 @@
+// All host groups from service metrics (request + messaging)
+// Union of 4 metrics ensures services that only publish/receive messages are included
+timeseries _c = count(dt.service.request.count, scalar: true),
+  by: { dt.smartscape.service, dt.host_group.id },
+  filter: isNotNull(dt.smartscape.service)
+    AND isNotNull(dt.host_group.id)
+| append [
+    timeseries _c2 = count(dt.service.messaging.publish.count, scalar: true),
+      by: { dt.smartscape.service, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(dt.host_group.id)
+  ]
+| append [
+    timeseries _c3 = count(dt.service.messaging.receive.count, scalar: true),
+      by: { dt.smartscape.service, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(dt.host_group.id)
+  ]
+| append [
+    timeseries _c4 = count(dt.service.messaging.process.count, scalar: true),
+      by: { dt.smartscape.service, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(dt.host_group.id)
+  ]
+| dedup dt.host_group.id
+| sort lower(dt.host_group.id) asc
+| fields dt.host_group.id
+| limit 1000000
