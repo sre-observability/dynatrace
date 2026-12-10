@@ -1,0 +1,34 @@
+// K8s clusters, cascade-filtered by HostGroup.
+// Operates on raw timeseries rows (one value per dimension per row)
+// so multi-cluster services are handled correctly.
+// Union of 4 metrics ensures services that only publish/receive messages are included
+timeseries _c = count(dt.service.request.count, scalar: true),
+  by: { dt.smartscape.service, k8s.cluster.name, dt.host_group.id },
+  filter: isNotNull(dt.smartscape.service)
+    AND isNotNull(k8s.cluster.name)
+| append [
+    timeseries _c2 = count(dt.service.messaging.publish.count, scalar: true),
+      by: { dt.smartscape.service, k8s.cluster.name, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(k8s.cluster.name)
+  ]
+| append [
+    timeseries _c3 = count(dt.service.messaging.receive.count, scalar: true),
+      by: { dt.smartscape.service, k8s.cluster.name, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(k8s.cluster.name)
+  ]
+| append [
+    timeseries _c4 = count(dt.service.messaging.process.count, scalar: true),
+      by: { dt.smartscape.service, k8s.cluster.name, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+        AND isNotNull(k8s.cluster.name)
+  ]
+| fieldsAdd _hgAll = (arraySize(array($Dt_host_group_id)) == arraySize(array($_Dt_host_group_id_all_values)))
+| filter (_hgAll)
+    OR (NOT _hgAll AND isNotNull(dt.host_group.id)
+        AND in(dt.host_group.id, arrayConcat(array("__NONE__"), array($Dt_host_group_id))))
+| dedup k8s.cluster.name
+| sort lower(k8s.cluster.name) asc
+| fields k8s.cluster.name
+| limit 1000000
