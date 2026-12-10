@@ -1,0 +1,60 @@
+// Service display names, cascade-filtered by HostGroup + Cluster + Namespace.
+// Filters raw timeseries rows to correctly handle multi-value dimensions.
+// Union of 4 metrics ensures all services are discovered:
+// request.count, messaging.publish.count, messaging.receive.count, messaging.process.count
+timeseries count = count(dt.service.request.count, scalar: true),
+  by: { dt.smartscape.service,
+        dt.service.name,
+        k8s.workload.name, dt.process_group.detected_name,
+        k8s.cluster.name, k8s.namespace.name, dt.host_group.id },
+  filter: isNotNull(dt.smartscape.service)
+// Append messaging publish services
+| append [
+    timeseries _pubCount = count(dt.service.messaging.publish.count, scalar: true),
+      by: { dt.smartscape.service,
+            dt.service.name,
+            k8s.workload.name, dt.process_group.detected_name,
+            k8s.cluster.name, k8s.namespace.name, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+  ]
+// Append messaging receive services
+| append [
+    timeseries _rcvCount = count(dt.service.messaging.receive.count, scalar: true),
+      by: { dt.smartscape.service,
+            dt.service.name,
+            k8s.workload.name, dt.process_group.detected_name,
+            k8s.cluster.name, k8s.namespace.name, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+  ]
+// Append messaging process services
+| append [
+    timeseries _msgCount = count(dt.service.messaging.process.count, scalar: true),
+      by: { dt.smartscape.service,
+            dt.service.name,
+            k8s.workload.name, dt.process_group.detected_name,
+            k8s.cluster.name, k8s.namespace.name, dt.host_group.id },
+      filter: isNotNull(dt.smartscape.service)
+  ]
+// ── Cascade filters (before dedup — each row has one dimension value) ──
+| fieldsAdd _hgAll = (arraySize(array($Dt_host_group_id)) == arraySize(array($_Dt_host_group_id_all_values)))
+| filter (_hgAll)
+    OR (NOT _hgAll AND isNotNull(dt.host_group.id)
+        AND in(dt.host_group.id, arrayConcat(array("__NONE__"), array($Dt_host_group_id))))
+| fieldsAdd _clAll = (arraySize(array($K8s_cluster_name)) == arraySize(array($_K8s_cluster_name_all_values)))
+| filter (_clAll)
+    OR (NOT _clAll AND isNotNull(k8s.cluster.name)
+        AND in(k8s.cluster.name, arrayConcat(array("__NONE__"), array($K8s_cluster_name))))
+| fieldsAdd _nsAll = (arraySize(array($K8s_namespace_name)) == arraySize(array($_K8s_namespace_name_all_values)))
+| filter (_nsAll)
+    OR (NOT _nsAll AND isNotNull(k8s.namespace.name)
+        AND in(k8s.namespace.name, arrayConcat(array("__NONE__"), array($K8s_namespace_name))))
+// One row per service (after all filters applied)
+| dedup dt.smartscape.service
+// ── Enriched display name ──
+| fieldsAdd baseName = coalesce(dt.service.name, toString(dt.smartscape.service))
+| fieldsAdd runtime = coalesce(k8s.workload.name, dt.process_group.detected_name)
+| fieldsAdd name = if(isNotNull(runtime), concat(baseName, " @ ", runtime), else: baseName)
+| fieldsAdd name = concat(name, " (", toString(dt.smartscape.service), ")")
+| fields name
+| sort lower(name) asc
+| limit 5000
