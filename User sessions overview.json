@@ -1,0 +1,862 @@
+{
+  "annotations": [],
+  "importedWithCode": false,
+  "layouts": {
+    "0": { "h": 6, "w": 12, "x": 12, "y": 6 },
+    "1": { "h": 6, "w": 12, "x": 0, "y": 6 },
+    "5": { "h": 7, "w": 8, "x": 0, "y": 34 },
+    "6": { "h": 9, "w": 16, "x": 0, "y": 41 },
+    "8": { "h": 6, "w": 12, "x": 12, "y": 51 },
+    "9": { "h": 6, "w": 12, "x": 0, "y": 51 },
+    "10": { "h": 6, "w": 12, "x": 12, "y": 27 },
+    "11": { "h": 9, "w": 8, "x": 16, "y": 41 },
+    "12": { "h": 2, "w": 24, "x": 0, "y": 0 },
+    "13": { "h": 5, "w": 24, "x": 0, "y": 57 },
+    "14": { "h": 6, "w": 12, "x": 0, "y": 20 },
+    "16": { "h": 1, "w": 24, "x": 0, "y": 50 },
+    "17": { "h": 6, "w": 6, "x": 0, "y": 27 },
+    "18": { "h": 6, "w": 6, "x": 6, "y": 27 },
+    "22": { "h": 1, "w": 24, "x": 0, "y": 33 },
+    "23": { "h": 7, "w": 8, "x": 8, "y": 34 },
+    "24": { "h": 7, "w": 8, "x": 16, "y": 34 },
+    "30": { "h": 3, "w": 4, "x": 0, "y": 2 },
+    "31": { "h": 3, "w": 4, "x": 4, "y": 2 },
+    "32": { "h": 3, "w": 5, "x": 8, "y": 2 },
+    "33": { "h": 3, "w": 6, "x": 18, "y": 2 },
+    "34": { "h": 6, "w": 16, "x": 0, "y": 13 },
+    "35": { "h": 6, "w": 8, "x": 16, "y": 13 },
+    "36": { "h": 3, "w": 5, "x": 13, "y": 2 },
+    "40": { "h": 1, "w": 24, "x": 0, "y": 5 },
+    "41": { "h": 1, "w": 24, "x": 0, "y": 26 },
+    "42": { "h": 1, "w": 24, "x": 0, "y": 12 },
+    "43": { "h": 1, "w": 24, "x": 0, "y": 19 },
+    "44": { "h": 6, "w": 12, "x": 12, "y": 20 }
+  },
+  "settings": {
+    "defaultSegments": { "enabled": true, "value": [] },
+    "defaultTimeframe": { "enabled": true, "value": { "from": "now()-2h", "to": "now()" } }
+  },
+  "tiles": {
+    "0": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/*\n  Users over time over time. Sessions are written late, so the last ~40 min of\n  buckets are still incomplete; they are cut off to avoid a false drop at the end.\n*/\nfetch user.sessions, from: toTimestamp($dt_timeframe_from), to: toTimestamp($dt_timeframe_to) - 40m\n| filter in(frontend.name, {$frontend})\n| fieldsAdd user = coalesce(user.identifier, dt.rum.instance.id)\n| makeTimeseries `Users` = countDistinct(user)\n",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Users over time",
+      "type": "data",
+      "visualization": "areaChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "fieldMapping": { "leftAxisValues": ["Users"], "timestamp": "timeframe" },
+          "gapPolicy": "connect",
+          "legend": { "hidden": true },
+          "truncationMode": "middle",
+          "xAxisLabel": "timeframe",
+          "xAxisScaling": "analyzedTimeframe"
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "purple-rain",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "dataMapping": { "displayedFields": ["Users"] }
+      }
+    },
+    "1": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/*\n  Sessions over time over time. Sessions are written late, so the last ~40 min of\n  buckets are still incomplete; they are cut off to avoid a false drop at the end.\n*/\nfetch user.sessions, from: toTimestamp($dt_timeframe_from), to: toTimestamp($dt_timeframe_to) - 40m\n| filter in(frontend.name, {$frontend})\n| makeTimeseries `Sessions` = countDistinct(dt.rum.session.id)\n",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Sessions over time",
+      "type": "data",
+      "visualization": "areaChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "fieldMapping": { "leftAxisValues": ["Sessions"], "timestamp": "timeframe" },
+          "gapPolicy": "connect",
+          "legend": { "hidden": true },
+          "truncationMode": "middle",
+          "xAxisLabel": "timeframe",
+          "xAxisScaling": "analyzedTimeframe"
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "dataMapping": { "displayedFields": ["Sessions"] }
+      }
+    },
+    "5": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Top browsers by unique sessions (10 max):\n     1) Extract app/entity from $frontend and scope to ALL or matching apps.\n     2) Group by browser.name and count distinct sessions.\n     3) Sort descending and return the top 10.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize count=countDistinct(dt.rum.session.id), by:{browser.name=coalesce(browser.name, \"Unknown\")}\n| sort count desc\n| limit 10",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Browser name",
+      "type": "data",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": { "hidden": true },
+          "categoricalBarChartSettings": { "isCategoryLabelVisible": false, "isValueLabelVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    "6": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Sessions by country (distinct count):\n     1) Extract the app/entity from $frontend.\n     2) Count distinct session IDs per geo.country.iso_code.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize countDistinct(dt.rum.session.id), by: geo.country.iso_code",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Region",
+      "type": "data",
+      "visualization": "choropleth",
+      "visualizationSettings": { "autoSelectVisualization": false }
+    },
+    "8": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Average navigations per session over time:\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Build a timeseries of the average navigation_count across sessions.\n  Last ~40 min are cut off because sessions are written late.\n*/\nfetch user.sessions, from: toTimestamp($dt_timeframe_from), to: toTimestamp($dt_timeframe_to) - 40m\n| filter in(frontend.name, {$frontend})\n| makeTimeseries avg(navigation_count)",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Avg pages per session",
+      "type": "data",
+      "visualization": "barChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "fieldMapping": { "leftAxisValues": ["avg(navigation_count)"], "timestamp": "timeframe" },
+          "legend": { "hidden": true },
+          "truncationMode": "middle",
+          "xAxisLabel": "timeframe",
+          "xAxisScaling": "analyzedTimeframe"
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "purple-rain",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "dataMapping": { "displayedFields": ["avg(navigation_count)"] }
+      }
+    },
+    "9": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Average interactions per session over time:\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Build a timeseries of the average user_interaction_count across sessions.\n  Last ~40 min are cut off because sessions are written late.\n*/\nfetch user.sessions, from: toTimestamp($dt_timeframe_from), to: toTimestamp($dt_timeframe_to) - 40m\n| filter in(frontend.name, {$frontend})\n| makeTimeseries avg(user_interaction_count)",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Avg interactions per session",
+      "type": "data",
+      "visualization": "barChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "fieldMapping": { "leftAxisValues": ["avg(user_interaction_count)"], "timestamp": "timeframe" },
+          "legend": { "hidden": true },
+          "truncationMode": "middle",
+          "xAxisLabel": "timeframe",
+          "xAxisScaling": "analyzedTimeframe"
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "dataMapping": { "displayedFields": ["avg(user_interaction_count)"] }
+      }
+    },
+    "10": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/*\n  Returns the number of distinct users per frontend:\n    1) Derive the frontend entity from $frontend and keep only matching sessions.\n    2) Derive the user per session: the logged-in identifier when present.\n    3) Count distinct users per frontend.\n*/\nfetch user.sessions\n| filter in(frontend.name, $frontend)\n| fieldsAdd user = coalesce(user.identifier, dt.rum.instance.id)\n| summarize users = countDistinct(user), by:{ frontend.name }\n| sort users desc\n| fields `Frontend` = frontend.name, `User Count` = users",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "User Count by Frontend",
+      "type": "data",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "table": {
+          "columnWidths": { "[\"frontend.name\"]": 654.296875, "[\"pages\"]": 73 },
+          "sortBy": [{ "columnId": "[\"pages\"]", "direction": "descending" }]
+        }
+      }
+    },
+    "11": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Sessions by ISP (top 1000):\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Keep sessions with an ISP value (client.isp not null).\n     3) Count distinct sessions per ISP, sort descending, and return up to 1000.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| filter isNotNull(client.isp)\n| summarize count=countDistinct(dt.rum.session.id), by: client.isp\n| sort count desc\n| limit 1000",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 1,
+        "maxResultRecords": 1000
+      },
+      "title": "Number of sessions per ISP",
+      "type": "data",
+      "visualization": "table",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "table": { "columnWidths": { "[\"client.isp\"]": 253.453125 } }
+      }
+    },
+    "12": {
+      "content": "### User sessions overview\nAnalyse the sessions in your frontends and segment your audiences. No data? [Start monitoring your frontends](/ui/apps/dynatrace.experience.vitals/add-frontend)",
+      "type": "markdown"
+    },
+    "13": {
+      "content": "### Explore what the [new Real User Monitoring experience](https://docs.dynatrace.com/docs/shortlink/new-rum-experience#new-rum-experience-overview) offers.\n\n* Use the [Experience Vitals app](/ui/apps/dynatrace.experience.vitals/) for frontend monitoring of web and mobile applications.\n* Try the [Users & Sessions app](/ui/apps/dynatrace.users.sessions/) to understand how users interact with your web and mobile applications.\n* Discover, track, and investigate frontend errors in web and mobile applications with the help of the [Error Inspector app](/ui/apps/dynatrace.error.inspector/).\n\n### Additional resources\n\n* Learn how to get the most value from your data thanks to [Dynatrace Query Language](https://docs.dynatrace.com/docs/shortlink/dql-dynatrace-query-language-hub).\n",
+      "type": "markdown"
+    },
+    "14": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Unique error-affected sessions over time:\n    1) Extract app/entity from $frontend and keep ALL or matching apps.\n    2) Keep only sessions with any errors (ANR, generic errors, CSP, HTTP 4xx/5xx).\n    3) Build a timeseries counting distinct session IDs for those errored sessions.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| filter error.anr_count > 0 OR error.count > 0 OR error.csp_violation_count > 0 OR error.http_4xx_count > 0 OR error.http_5xx_count > 0\n| makeTimeseries countDistinct(dt.rum.session.id)",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Web sessions with errors",
+      "type": "data",
+      "visualization": "lineChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "fieldMapping": { "leftAxisValues": ["countDistinct(dt.rum.session.id)"], "timestamp": "timeframe" },
+          "gapPolicy": "connect",
+          "legend": { "hidden": true },
+          "truncationMode": "middle",
+          "xAxisLabel": "timeframe",
+          "xAxisScaling": "analyzedTimeframe"
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "dataMapping": { "displayedFields": ["countDistinct(dt.rum.session.id)"] }
+      }
+    },
+    "16": { "content": "### Session intensity", "type": "markdown" },
+    "17": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Sessions by user type (distinct users):\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Count distinct users (dt.rum.instance.id) grouped by dt.rum.user_type.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize sessions_by_user_type=countDistinct(dt.rum.instance.id), by: dt.rum.user_type",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 1,
+        "maxResultRecords": 1000
+      },
+      "title": "Sessions per user type - Real vs Synthetic vs Robot",
+      "type": "data",
+      "visualization": "pieChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "truncationMode": "middle",
+          "legend": { "position": "bottom" },
+          "circleChartSettings": { "valueType": "relative", "groupingThresholdType": "relative" }
+        }
+      }
+    },
+    "18": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Sessions by frontend type (distinct sessions):\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Count distinct sessions grouped by dt.rum.application.type.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize sessions_by_frontend_type=countDistinct(dt.rum.session.id), by: dt.rum.application.type",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 1,
+        "maxResultRecords": 1000
+      },
+      "title": "Sessions per frontend type",
+      "type": "data",
+      "visualization": "pieChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "truncationMode": "middle",
+          "legend": { "position": "bottom" },
+          "circleChartSettings": { "valueType": "relative", "groupingThresholdType": "relative" }
+        }
+      }
+    },
+    "22": { "content": "### Session segmentation", "type": "markdown" },
+    "23": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Top operating systems by unique sessions (10 max):\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Group by os.name and count distinct sessions.\n     3) Sort descending and return the top 10.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize count=countDistinct(dt.rum.session.id), by:{os.name=coalesce(os.name, \"Unknown\")}\n| sort count desc\n| limit 10",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "OS name",
+      "type": "data",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": { "hidden": true },
+          "categoricalBarChartSettings": { "isCategoryLabelVisible": false, "isValueLabelVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    "24": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* \n  Top device types by unique sessions (10 max):\n     1) Extract the app/entity from $frontend and keep ALL or matching apps.\n     2) Group by device.type and count distinct sessions.\n     3) Sort descending and return the top 10.\n*/\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize count=countDistinct(dt.rum.session.id), by:{device.type=coalesce(device.type, \"Unknown\")}\n| sort count desc\n| limit 10",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Device Type",
+      "type": "data",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": { "hidden": true },
+          "categoricalBarChartSettings": { "isCategoryLabelVisible": false, "isValueLabelVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    "30": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "fetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize sessions = countDistinct(dt.rum.session.id)",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "",
+      "type": "data",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "label": "Sessions",
+          "recordField": "sessions",
+          "colorThresholdTarget": "background",
+          "sparklineSettings": { "isVisible": false },
+          "trend": { "isVisible": false }
+        },
+        "unitsOverrides": [
+          {
+            "identifier": "sessions",
+            "unitCategory": "unspecified",
+            "baseUnit": "count",
+            "displayUnit": null,
+            "decimals": 0,
+            "suffix": "",
+            "delimiter": true,
+            "cascade": null,
+            "added": 1
+          }
+        ]
+      }
+    },
+    "31": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "fetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize users = countDistinct(coalesce(user.identifier, dt.rum.instance.id))",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "",
+      "type": "data",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "label": "Users",
+          "recordField": "users",
+          "colorThresholdTarget": "background",
+          "sparklineSettings": { "isVisible": false },
+          "trend": { "isVisible": false }
+        },
+        "unitsOverrides": [
+          {
+            "identifier": "users",
+            "unitCategory": "unspecified",
+            "baseUnit": "count",
+            "displayUnit": null,
+            "decimals": 0,
+            "suffix": "",
+            "delimiter": true,
+            "cascade": null,
+            "added": 1
+          }
+        ]
+      }
+    },
+    "32": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* Apdex-style experience score (0-1), averaged over sessions that have one */\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| filter isNotNull(experience.score)\n| summarize score = avg(experience.score)",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "",
+      "type": "data",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "label": "Experience score",
+          "recordField": "score",
+          "colorThresholdTarget": "background",
+          "sparklineSettings": { "isVisible": false },
+          "trend": { "isVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            { "value": 0, "comparator": "≥", "field": "score", "colorMode": "custom-color", "customColor": "#C4233B" },
+            {
+              "value": 0.5,
+              "comparator": "≥",
+              "field": "score",
+              "colorMode": "custom-color",
+              "customColor": "#D9693B"
+            },
+            {
+              "value": 0.7,
+              "comparator": "≥",
+              "field": "score",
+              "colorMode": "custom-color",
+              "customColor": "#ECA440"
+            },
+            {
+              "value": 0.85,
+              "comparator": "≥",
+              "field": "score",
+              "colorMode": "custom-color",
+              "customColor": "#6BA292"
+            },
+            {
+              "value": 0.94,
+              "comparator": "≥",
+              "field": "score",
+              "colorMode": "custom-color",
+              "customColor": "#2F6863"
+            }
+          ]
+        },
+        "unitsOverrides": [
+          {
+            "identifier": "score",
+            "unitCategory": "unspecified",
+            "baseUnit": "count",
+            "displayUnit": null,
+            "decimals": 2,
+            "suffix": "",
+            "delimiter": true,
+            "cascade": null,
+            "added": 1
+          }
+        ]
+      }
+    },
+    "33": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "fetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize errored = countIf(error.count > 0 or error.anr_count > 0 or error.csp_violation_count > 0 or error.http_4xx_count > 0 or error.http_5xx_count > 0), total = count()\n| fieldsAdd errorRate = toDouble(errored) / toDouble(total) * 100",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "",
+      "type": "data",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "label": "Sessions with errors",
+          "recordField": "errorRate",
+          "colorThresholdTarget": "background",
+          "sparklineSettings": { "isVisible": false },
+          "trend": { "isVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "value": 0,
+              "comparator": "≥",
+              "field": "errorRate",
+              "colorMode": "custom-color",
+              "customColor": "#2F6863"
+            },
+            {
+              "value": 40,
+              "comparator": "≥",
+              "field": "errorRate",
+              "colorMode": "custom-color",
+              "customColor": "#ECA440"
+            },
+            {
+              "value": 70,
+              "comparator": "≥",
+              "field": "errorRate",
+              "colorMode": "custom-color",
+              "customColor": "#C4233B"
+            }
+          ]
+        },
+        "unitsOverrides": [
+          {
+            "identifier": "errorRate",
+            "unitCategory": "percentage",
+            "baseUnit": "percent",
+            "displayUnit": null,
+            "decimals": 1,
+            "suffix": "",
+            "delimiter": true,
+            "cascade": null,
+            "added": 1
+          }
+        ]
+      }
+    },
+    "34": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/*\n  Average experience score over time (0 = frustrated, 1 = satisfied).\n  Trailing incomplete buckets are cut off like in the sessions/users charts.\n*/\nfetch user.sessions, from: toTimestamp($dt_timeframe_from), to: toTimestamp($dt_timeframe_to) - 40m\n| filter in(frontend.name, {$frontend})\n| filter isNotNull(experience.score)\n| makeTimeseries `Experience score` = avg(experience.score)\n",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Experience score over time",
+      "type": "data",
+      "visualization": "lineChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "truncationMode": "middle",
+          "legend": { "hidden": true },
+          "leftYAxisSettings": { "min": { "mode": "custom", "value": 0 }, "max": { "mode": "custom", "value": 1 } },
+          "xAxisScaling": "analyzedTimeframe",
+          "fieldMapping": { "leftAxisValues": ["Experience score"], "timestamp": "timeframe" },
+          "gapPolicy": "connect"
+        },
+        "dataMapping": { "displayedFields": ["Experience score"] },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    "35": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* Sessions per experience score band (experience.score.band) */\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| filter isNotNull(experience.score.band)\n| summarize sessions = countDistinct(dt.rum.session.id), by: {band = experience.score.band}\n| fieldsAdd order = if(band == \"excellent\", 1, else: if(band == \"good\", 2, else: if(band == \"fair\", 3, else: if(band == \"poor\", 4, else: 5))))\n| sort order asc\n| fields band, sessions",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Sessions by experience score band",
+      "type": "data",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": { "legend": { "hidden": true } },
+        "coloring": {
+          "colorRules": [
+            {
+              "color": "#2F6863",
+              "colorMode": "custom",
+              "comparator": "=",
+              "field": "band",
+              "type": "string",
+              "value": "excellent"
+            },
+            {
+              "color": "#6BA292",
+              "colorMode": "custom",
+              "comparator": "=",
+              "field": "band",
+              "type": "string",
+              "value": "good"
+            },
+            {
+              "color": "#ECA440",
+              "colorMode": "custom",
+              "comparator": "=",
+              "field": "band",
+              "type": "string",
+              "value": "fair"
+            },
+            {
+              "color": "#D9693B",
+              "colorMode": "custom",
+              "comparator": "=",
+              "field": "band",
+              "type": "string",
+              "value": "poor"
+            },
+            {
+              "color": "#C4233B",
+              "colorMode": "custom",
+              "comparator": "=",
+              "field": "band",
+              "type": "string",
+              "value": "unacceptable"
+            }
+          ]
+        }
+      }
+    },
+    "36": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* Share of sessions flagged as bounce (characteristics.is_bounce) */\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| filter isNotNull(characteristics.is_bounce)\n| summarize bounced = countIf(characteristics.is_bounce == true), total = count()\n| fieldsAdd bounceRate = toDouble(bounced) / toDouble(total) * 100",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "",
+      "type": "data",
+      "visualization": "singleValue",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "singleValue": {
+          "label": "Bounce rate",
+          "recordField": "bounceRate",
+          "colorThresholdTarget": "background",
+          "sparklineSettings": { "isVisible": false },
+          "trend": { "isVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "value": 0,
+              "comparator": "≥",
+              "field": "bounceRate",
+              "colorMode": "custom-color",
+              "customColor": "#2F6863"
+            },
+            {
+              "value": 40,
+              "comparator": "≥",
+              "field": "bounceRate",
+              "colorMode": "custom-color",
+              "customColor": "#ECA440"
+            },
+            {
+              "value": 55,
+              "comparator": "≥",
+              "field": "bounceRate",
+              "colorMode": "custom-color",
+              "customColor": "#D9693B"
+            },
+            {
+              "value": 70,
+              "comparator": "≥",
+              "field": "bounceRate",
+              "colorMode": "custom-color",
+              "customColor": "#C4233B"
+            }
+          ]
+        },
+        "unitsOverrides": [
+          {
+            "identifier": "bounceRate",
+            "unitCategory": "percentage",
+            "baseUnit": "percent",
+            "displayUnit": null,
+            "decimals": 1,
+            "suffix": "",
+            "delimiter": true,
+            "cascade": null,
+            "added": 1
+          }
+        ]
+      }
+    },
+    "40": { "content": "### Traffic", "type": "markdown" },
+    "41": { "content": "### Audience", "type": "markdown" },
+    "42": { "content": "### Experience", "type": "markdown" },
+    "43": { "content": "### Error analytics", "type": "markdown" },
+    "44": {
+      "davis": { "davisVisualization": { "isAvailable": true }, "enabled": false },
+      "query": "/* Sessions affected by each error type (a session can have several) */\nfetch user.sessions\n| filter in(frontend.name, {$frontend})\n| summarize a = countIf(error.http_4xx_count > 0), b = countIf(error.http_5xx_count > 0), c = countIf(error.exception_count > 0), d = countIf(error.csp_violation_count > 0), e = countIf(error.has_crash == true), f = countIf(error.anr_count > 0)\n| fieldsAdd t = array(record(type = \"HTTP 4xx\", sessions = a), record(type = \"HTTP 5xx\", sessions = b), record(type = \"Exceptions\", sessions = c), record(type = \"CSP violations\", sessions = d), record(type = \"Crashes\", sessions = e), record(type = \"ANRs\", sessions = f))\n| expand t\n| fields type = t[type], sessions = t[sessions]\n| filter sessions > 0\n| sort sessions desc\n",
+      "querySettings": {
+        "defaultSamplingRatio": 10,
+        "defaultScanLimitGbytes": 500,
+        "enableSampling": false,
+        "maxResultMegaBytes": 100,
+        "maxResultRecords": 1000
+      },
+      "title": "Sessions by error type",
+      "type": "data",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {
+        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": { "hidden": true },
+          "categoricalBarChartSettings": { "isCategoryLabelVisible": false, "isValueLabelVisible": false }
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "colorMode": "color-palette",
+              "colorPalette": "blue-steel",
+              "comparator": "= *value*",
+              "field": "DT.name",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    }
+  },
+  "variables": [
+    {
+      "defaultValue": ["3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"],
+      "editable": true,
+      "input": "smartscapeNodes \"FRONTEND\"\n| fields frontend.name",
+      "key": "frontend",
+      "multiple": true,
+      "name": "frontend",
+      "type": "query",
+      "version": 3,
+      "visible": true
+    }
+  ],
+  "version": 21
+}
