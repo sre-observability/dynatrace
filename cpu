@@ -6,35 +6,6 @@ timeseries cpu = avg(dt.kubernetes.container.cpu_usage),
     dt.smartscape.k8s_deployment
   },
   filter: isNotNull(k8s.workload.name)
-    AND isNotNull(k8s.namespace.name)
-    AND isNotNull(k8s.cluster.name)
-| fieldsAdd workloadKey = concat(
-    k8s.workload.name, "|", k8s.namespace.name, "|", k8s.cluster.name
-  )
-| lookup [
-    timeseries requests = count(dt.service.request.count, scalar: true),
-      published = count(dt.service.messaging.publish.count, scalar: true),
-      received = count(dt.service.messaging.receive.count, scalar: true),
-      processed = count(dt.service.messaging.process.count, scalar: true),
-      by: {
-        dt.smartscape.service,
-        k8s.workload.name,
-        k8s.namespace.name,
-        k8s.cluster.name
-      },
-      union: true
-    | fieldsAdd selectedServices = arrayConcat(array("__NONE__"), array($ServiceIDs))
-    | filter isNotNull(dt.smartscape.service)
-        AND (in("*", selectedServices)
-          OR in(toString(dt.smartscape.service), selectedServices))
-        AND isNotNull(k8s.workload.name)
-        AND isNotNull(k8s.namespace.name)
-        AND isNotNull(k8s.cluster.name)
-    | fields workloadKey = concat(
-        k8s.workload.name, "|", k8s.namespace.name, "|", k8s.cluster.name
-      ), matched = true
-  ], sourceField: workloadKey, lookupField: workloadKey
-| filter lookup.matched == true
 | fields timeframe, interval, k8s.workload.name, k8s.namespace.name,
     k8s.cluster.name, dt.smartscape.k8s_deployment, cpu
 | sort arrayAvg(cpu) desc, k8s.workload.name asc
