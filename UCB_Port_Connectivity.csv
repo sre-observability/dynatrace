@@ -1,0 +1,24 @@
+Rule,Initiator,Destination,Destination protocol / port,Purpose and restriction
+N01,Prometheus pods (each environment),Matching Linux servers,TCP 9100,Metrics pull; exporter TLS configured on this port; source-restricted host firewall.
+N02,Prometheus pods (each environment),Matching Windows servers,TCP 9182,Metrics pull; exporter TLS configured on this port; source-restricted host firewall.
+N03,Alloy on servers,Private log ingress / auth gateway,TCP 443,HTTPS push; separate agent credentials per environment; enforce tenant identity.
+N04,Authorized user networks,Private Grafana ingress,TCP 443,One URL; TLS and SSO. No direct access to port 3000.
+N05,Ingress controller,Grafana replicas,TCP 3000,Backend HTTPS configured; ClusterIP only; restrict to ingress and probes.
+N06,Ingress and Grafana backends,Auth gateway replicas,TCP 8443,"Chosen gateway TLS listener, Service 443 -> targetPort 8443; not a vendor default."
+N07,Auth gateway,Loki HTTP services,TCP 3100,Ingest and query API; configure TLS; gateway injects trusted tenant header.
+N08,Grafana backend,Environment-specific Thanos Query,TCP 10902,PromQL HTTP API with TLS configured; no cross-environment data source credentials.
+N09,Thanos Query,Matching sidecars / Store Gateways,TCP 10901,StoreAPI gRPC; configure TLS/mTLS and environment-scoped discovery.
+N10,Thanos sidecar,Its paired Prometheus,TCP 9090,Same-pod loopback API; shared local TSDB volume; not a network-wide firewall opening.
+N11,Prometheus and Loki rulers,Matching Alertmanager peers,TCP 9093,"TLS API; Prometheus sends to every peer, not a load balancer."
+N12,Alertmanager peers,Peers in same environment,TCP + UDP 9094,HA gossip; bidirectional within each cluster only; separate prod/nonprod peer sets.
+N13,Loki components,Other Loki components,TCP 9095,Internal gRPC; TLS/mTLS configured; restrict by workload identity/labels.
+N14,Loki ring members,Loki ring members,TCP + UDP 7946,Memberlist gossip; bidirectional within Loki only; isolate at the pod network; validate transport protection for the pinned version.
+N15,"Sidecars, Store Gateways, compactors; Loki",Approved Azure Blob endpoints,TCP 443,Private endpoint; scoped workload identity. Read/write/delete privileges depend on role.
+N16,Grafana replicas,Managed PostgreSQL private endpoint,TCP 5432,TLS certificate verification; shared database and consistent Grafana encryption secret.
+N17,Secret consumers / CSI components,Key Vault private endpoint,TCP 443,Least-privilege identity; only approved vaults.
+N18,"Pods, nodes and servers",Approved DNS resolvers,UDP + TCP 53,Cluster DNS and enterprise forwarding; resolve Azure private endpoint names correctly.
+N19,Grafana / identity clients / browsers,Approved Entra ID endpoints,TCP 443,SSO and token acquisition; allowlist required FQDNs via controlled egress.
+N20,Alertmanager,Approved notification endpoints,TCP 443 or TCP 587,HTTPS Teams/ITSM/webhooks; 587 STARTTLS only if selected SMTP relay requires it.
+N21,Deployment runner / authorized administrators,Private AKS API,TCP 443,"Private management path, Entra RBAC and audit; no public Kubernetes API."
+N22,AKS nodes / platform services,"Approved registries, Azure APIs and time services",TCP 443; UDP 123 as required,Apply AKS version/topology-specific egress requirements; see dependency notes.
+N23,Production Prometheus pair (platform jobs),Approved component metrics endpoints,TCP 9090 / 9093 / 10902 / 3100 / 3000,Only required /metrics endpoints with credentials; dedicated shared-platform jobs; platform operators only.
