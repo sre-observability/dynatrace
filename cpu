@@ -30,11 +30,12 @@ timeseries cpu = avg(dt.kubernetes.container.cpu_usage),
         AND isNotNull(k8s.workload.name)
         AND isNotNull(k8s.namespace.name)
         AND isNotNull(k8s.cluster.name)
-    | fields workloadKey = concat(
+    | fieldsAdd workloadKey = concat(
         k8s.workload.name, "|", k8s.namespace.name, "|", k8s.cluster.name
       )
+    | fields workloadKey, matched = true
   ], sourceField: workloadKey, lookupField: workloadKey, prefix: "lkp."
-| filter isNotNull(lkp.workloadKey)
+| filter lkp.matched == true
 | fields timeframe, interval, k8s.workload.name, k8s.namespace.name,
     k8s.cluster.name, dt.smartscape.k8s_deployment, cpu
 | sort arrayAvg(cpu) desc, k8s.workload.name asc
