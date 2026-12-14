@@ -1,0 +1,93 @@
+timeseries {
+    errors = sum(dt.log.status_per_entity_count,
+        filter: {status == "ERROR"}, default: 0),
+    warnings = sum(dt.log.status_per_entity_count,
+        filter: {status == "WARNING"}, default: 0),
+    info = sum(dt.log.status_per_entity_count,
+        filter: {status == "INFO"}, default: 0)
+},
+by: {
+    k8s.workload.name,
+    k8s.namespace.name,
+    k8s.cluster.name
+},
+union: true
+
+| fieldsAdd s_key = concat(
+    k8s.workload.name, "/",
+    k8s.namespace.name, "/",
+    k8s.cluster.name
+)
+
+| filter s_key != "//"
+
+| lookup [
+    timeseries _c = count(dt.service.request.count, scalar: true),
+        by: {
+            dt.smartscape.service,
+            k8s.cluster.name,
+            k8s.namespace.name,
+            k8s.workload.name
+        },
+        filter: isNotNull(dt.smartscape.service)
+
+    | append [
+        timeseries _c2 = count(dt.service.messaging.publish.count, scalar: true),
+            by: {
+                dt.smartscape.service,
+                k8s.cluster.name,
+                k8s.namespace.name,
+                k8s.workload.name
+            },
+            filter: isNotNull(dt.smartscape.service)
+    ]
+
+    | append [
+        timeseries _c3 = count(dt.service.messaging.receive.count, scalar: true),
+            by: {
+                dt.smartscape.service,
+                k8s.cluster.name,
+                k8s.namespace.name,
+                k8s.workload.name
+            },
+            filter: isNotNull(dt.smartscape.service)
+    ]
+
+    | append [
+        timeseries _c4 = count(dt.service.messaging.process.count, scalar: true),
+            by: {
+                dt.smartscape.service,
+                k8s.cluster.name,
+                k8s.namespace.name,
+                k8s.workload.name
+            },
+            filter: isNotNull(dt.smartscape.service)
+    ]
+
+    | append [
+        timeseries _faasCount = count(dt.service.faas.invoke.count, scalar: true),
+            by: {
+                dt.smartscape.service,
+                k8s.cluster.name,
+                k8s.namespace.name,
+                k8s.workload.name
+            },
+            filter: isNotNull(dt.smartscape.service)
+    ]
+
+    | filter in(
+        toString(dt.smartscape.service),
+        arrayConcat(array("__NONE__"), array($ServiceIDs))
+    )
+
+    | fieldsAdd l_key = concat(
+        k8s.workload.name, "/",
+        k8s.namespace.name, "/",
+        k8s.cluster.name
+    )
+
+], sourceField: s_key, lookupField: l_key
+
+| filter isNotNull(lookup.l_key)
+
+| fields timeframe, interval, errors, warnings, info, s_key
