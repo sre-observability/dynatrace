@@ -1,0 +1,32 @@
+fetch user.events
+| summarize Events = count(), by: {frontend.name}
+| sort Events desc
+
+
+
+  fetch user.sessions
+| filter frontend.name == "MemInq User Interface"
+| filter isNotNull(user.identifier)
+| summarize Active_users = countDistinct(user.identifier)
+
+
+
+
+
+  fetch user.sessions
+| filter frontend.name == "MemInq User Interface"
+| summarize Sessions = countDistinct(dt.rum.session.id)
+
+
+  fetch user.sessions
+| filter frontend.name == "MemInq User Interface"
+| summarize
+    Total_sessions = countDistinct(dt.rum.session.id),
+    Affected_sessions = countDistinct(
+      if(error.count > 0, dt.rum.session.id, else: null)
+    )
+| fieldsAdd Sessions_with_errors_pct =
+    if(Total_sessions > 0,
+       100.0 * Affected_sessions / Total_sessions,
+       else: null)
+| fields Sessions_with_errors_pct
