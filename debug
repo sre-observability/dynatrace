@@ -4,7 +4,7 @@ timeseries {
   info = sum(dt.log.status_per_entity_count, filter: {status == "INFO"}, default: 0),
   debug = sum(dt.log.status_per_entity_count, filter: {status == "DEBUG"}, default: 0),
   none = sum(dt.log.status_per_entity_count, filter: {status == "NONE"}, default: 0)
-}, by: {k8s.workload.name, k8s.namespace.name, k8s.cluster.name}
+}, by: {k8s.workload.name, k8s.namespace.name, k8s.cluster.name}, union: true
 | fieldsAdd s_key = concat(k8s.workload.name, "/", k8s.namespace.name, "/", k8s.cluster.name)
 | filter s_key != "//"
 | lookup [
