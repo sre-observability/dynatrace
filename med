@@ -250,3 +250,29 @@ fetch spans
 
 
 
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == $Namespace
+| filter contains(k8s.pod.name, "medextract-backend")
+| filter $Cluster == "All" or k8s.cluster.name == $Cluster
+| fieldsAdd Environment = if(
+    contains(k8s.pod.name, "-deployment-dev-"), "DEV",
+    else: if(
+        contains(k8s.pod.name, "-deployment-sit-"), "SIT",
+        else: "Other"
+    )
+)
+| filter $Environment == "All" or Environment == $Environment
+| filter $Pod == "All" or contains(k8s.pod.name, $Pod)
+| fieldsAdd Severity = coalesce(
+    upper(toString(jsonField(content, "log.level"))), "NONE"
+)
+| filter Severity == "INFO" 
+    or Severity == "WARNING"
+    or Severity == "WARN"
+    or Severity == "ERROR"
+| fields timestamp, Severity, k8s.cluster.name, 
+    k8s.namespace.name, k8s.pod.name
+| sort timestamp desc
+| limit 100
+
