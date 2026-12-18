@@ -202,6 +202,50 @@ fetch logs, bucket:{"default_logs"}
         or severity == "WARN", default:0)
 }, interval:15m
 
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| makeTimeseries {
+    Errors = countIf(severity == "ERROR", default:0),
+    Warnings = countIf(severity == "WARNING"
+        or severity == "WARN", default:0)
+}, interval:15m
+
+
+
+
+
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| makeTimeseries {
+    Errors = countIf(severity == "ERROR", default:0),
+    Warnings = countIf(severity == "WARNING"
+        or severity == "WARN", default:0)
+}, interval:15m
+
+
+
+fetch spans
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter dt.service.name == "MedExtract"
+| filter request.is_root_span == true
+| summarize {
+    Total_Requests = count(),
+    HTTP_2xx = countIf(http.response.status_code >= 200 
+        and http.response.status_code < 300),
+    HTTP_4xx = countIf(http.response.status_code >= 400 
+        and http.response.status_code < 500),
+    HTTP_5xx = countIf(http.response.status_code >= 500 
+        and http.response.status_code < 600),
+    Failed_Requests = countIf(request.is_failed == true),
+    Missing_Status = countIf(isNull(http.response.status_code))
+}, by: {k8s.cluster.name, k8s.pod.name}
 
 
 
