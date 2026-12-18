@@ -1,0 +1,6 @@
+fetch logs, from: -24h
+| filter contains(k8s.pod.name, "medextract")
+    or contains(k8s.workload.name, "medextract")
+    or contains(content, "medextract")
+| sort timestamp desc
+| limit 20
