@@ -4,3 +4,35 @@ fetch logs, from: -24h
     or contains(content, "medextract")
 | sort timestamp desc
 | limit 20
+
+
+
+
+
+
+fetch logs, from: -24h
+| filter contains(k8s.namespace.name, "medextract")
+    or contains(k8s.pod.name, "medextract")
+    or contains(k8s.workload.name, "medextract")
+| summarize Log_Count = count(),
+    by: {
+        k8s.cluster.name,
+        k8s.namespace.name,
+        k8s.workload.name,
+        k8s.pod.name
+    }
+| sort Log_Count desc
+
+
+
+
+fetch logs, from: -24h
+| filter contains(content, "queue.accepted")
+    or contains(content, "queue.completed")
+    or contains(content, "queue.failed")
+    or contains(content, "pipeline.job")
+    or contains(content, "pipeline.timing")
+| filter isNull(dt.process.name)
+    or dt.process.name != "cribl"
+| sort timestamp desc
+| limit 20
