@@ -36,3 +36,29 @@ fetch logs, from: -24h
     or dt.process.name != "cribl"
 | sort timestamp desc
 | limit 20
+
+
+
+
+
+fetch logs, from: -2h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend-worker")
+| limit 20
+
+
+
+
+fetch logs, from: -2h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend-api")
+| limit 20
+
+
+
+
+
+fetch logs, from: -1h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| fields dt.system.bucket
+| dedup dt.system.bucket
