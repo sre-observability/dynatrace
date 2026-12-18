@@ -62,3 +62,79 @@ fetch logs, from: -1h
 | filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
 | fields dt.system.bucket
 | dedup dt.system.bucket
+
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| filter severity == "ERROR"
+| summarize Backend_Errors = count()
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| filter severity == "ERROR"
+| summarize Backend_Errors = count()
+
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| summarize Total = count(), by:{severity}
+| sort Total desc
+
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| makeTimeseries {
+    Errors = countIf(severity == "ERROR", default:0),
+    Warnings = countIf(severity == "WARN"
+        or severity == "WARNING", default:0),
+    Info = countIf(severity == "INFO", default:0),
+    None = countIf(isNull(severity)
+        or severity == "NONE", default:0)
+}, interval: 15m
+
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| summarize {
+    Errors = countIf(severity == "ERROR"),
+    Warnings = countIf(severity == "WARN"
+        or severity == "WARNING"),
+    Info = countIf(severity == "INFO"),
+    Total_Logs = count()
+}, by:{
+    k8s.cluster.name,
+    k8s.pod.name
+}
+| sort Errors desc
+
+
+
+
+fetch logs, bucket:{"default_logs"}, from: -2h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend-worker")
+| fieldsAdd Message = toString(jsonField(content, "message"))
+| summarize Total = count(), by:{Message}
+| sort Total desc
+| limit 30
+
