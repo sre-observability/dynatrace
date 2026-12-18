@@ -1,0 +1,762 @@
+{
+  "version": 21,
+  "settings": {
+    "defaultTimeframe": {
+      "enabled": true,
+      "value": {
+        "from": "now()-2h",
+        "to": "now()"
+      }
+    }
+  },
+  "tiles": {
+    "1": {
+      "type": "markdown",
+      "content": "# MedExtract | Application Observability V2\nNonProduction · DEV + SIT · OpenShift / Grail\n\nAPI monitoring now uses confirmed server spans. Log severity, CPU, memory and client/database traces remain. Unavailable business KPIs are marked pending rather than showing misleading zeros. Default window: 2 hours; keep auto-refresh off during validation."
+    },
+    "2": {
+      "type": "markdown",
+      "content": "## 01 · Overview\nObserved backend API HTTP traffic includes probes until verified. Request counts reflect captured spans, not a sampling-adjusted estimate."
+    },
+    "3": {
+      "type": "data",
+      "title": "API requests (observed)",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize API_Requests = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "4": {
+      "type": "data",
+      "title": "API 5xx (observed)",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize API_5xx = countIf(http.response.status_code >= 500 and http.response.status_code <= 599)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "5": {
+      "type": "data",
+      "title": "API 4xx (observed)",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize API_4xx = countIf(http.response.status_code >= 400 and http.response.status_code <= 499)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "6": {
+      "type": "data",
+      "title": "API P95 response time",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize P95 = percentile(duration,95)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "7": {
+      "type": "data",
+      "title": "Backend error logs",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Backend_Errors = countIf(Severity == \"ERROR\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed JSON log.level extraction. Scope: MedExtract backend pods; check query warnings before interpreting."
+    },
+    "8": {
+      "type": "data",
+      "title": "Backend warning logs",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Warnings=countIf(Severity==\"WARNING\" or Severity==\"WARN\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Parsed application log.level. Zero is a matching-log count, not proof of full ingestion."
+    },
+    "9": {
+      "type": "data",
+      "title": "Backend information logs",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Info=countIf(Severity==\"INFO\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Parsed application log.level."
+    },
+    "10": {
+      "type": "data",
+      "title": "Backend HTTP success responses (2xx)",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize Success_2xx=countIf(http.response.status_code>=200 and http.response.status_code<=299)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "11": {
+      "type": "data",
+      "title": "API HTTP status over time",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| makeTimeseries Requests=count(default:0), by:{http.response.status_code}, interval:15m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "12": {
+      "type": "data",
+      "title": "API response time (Avg, P95, Max)",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| makeTimeseries {Average=avg(duration), P95=percentile(duration,95), Maximum=max(duration)}, interval:15m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "13": {
+      "type": "data",
+      "title": "Backend severity totals",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Total = count(), by:{Severity}\n| sort Total desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed log.level extraction, normalized to uppercase; NONE includes missing values."
+    },
+    "14": {
+      "type": "data",
+      "title": "Backend severity over time",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| makeTimeseries {Errors = countIf(Severity == \"ERROR\", default:0), Warnings = countIf(Severity == \"WARN\" or Severity == \"WARNING\", default:0), Info = countIf(Severity == \"INFO\", default:0), None = countIf(Severity == \"NONE\", default:0)}, interval:15m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "15": {
+      "type": "markdown",
+      "content": "## 02 · Jobs & pipeline\n**Business KPIs not yet mapped:** submitted, completed, terminal failure, queue wait, retry/requeue and document wall time. The last 2-hour worker query returned no labels records; these counters cannot be derived from HTTP probes or INFO log volume. The following coverage checks identify whether the expected markers occur in selected records."
+    },
+    "16": {
+      "type": "data",
+      "title": "Worker log activity (not job count)",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter contains(k8s.pod.name, \"medextract-backend-worker\")\n| makeTimeseries Logs=count(default:0), by:{k8s.cluster.name}, interval:15m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Counts worker log records only."
+    },
+    "17": {
+      "type": "data",
+      "title": "Business event marker coverage (not job counts)",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| summarize {\n    Log_Records=count(),\n    Label_Records=countIf(isNotNull(jsonField(content, \"labels\"))),\n    Job_ID_Mentions=countIf(contains(content, \"job_id\")),\n    Queue_Accepted_Mentions=countIf(contains(content, \"queue.accepted\")),\n    Queue_Completed_Mentions=countIf(contains(content, \"queue.completed\")),\n    Queue_Failed_Mentions=countIf(contains(content, \"queue.failed\")),\n    Pipeline_Job_Mentions=countIf(contains(content, \"pipeline.job\")),\n    Pipeline_Timing_Mentions=countIf(contains(content, \"pipeline.timing\"))\n}, by:{k8s.cluster.name}\n| sort k8s.cluster.name asc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Literal marker coverage only. Zero mentions do not mean zero jobs. Matching event semantics must be verified."
+    },
+    "18": {
+      "type": "markdown",
+      "content": "## 03 · Job & document drill-down\nJob_ID and Document_ID filters are temporarily disabled until the event schema is confirmed. Do not expose clinical contents or patient information. Validate a known DEV/SIT job in the same historical ELK timeframe; then re-enable these filters and restore the job/document tables, pipeline stages, memory, token and cost attributes."
+    },
+    "19": {
+      "type": "data",
+      "title": "Worker JSON top-level field coverage (sample)",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter contains(k8s.pod.name, \"medextract-backend-worker\")\n| limit 2000\n| parse content, \"JSON:payload\"\n| fieldsAdd JSON_Field=recordKeys(payload)\n| expand JSON_Field\n| summarize Sample_Records=count(), by:{JSON_Field}\n| sort Sample_Records desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Field names only. Limit is a diagnostic sample, not a total log count."
+    },
+    "20": {
+      "type": "data",
+      "title": "Document and job schema marker coverage",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter contains(k8s.pod.name, \"medextract-backend-worker\")\n| summarize {\n    Log_Records=count(),\n    Label_Records=countIf(isNotNull(jsonField(content, \"labels\"))),\n    Document_ID_Mentions=countIf(contains(content,\"document_id\")),\n    Job_ID_Mentions=countIf(contains(content,\"job_id\")),\n    Timing_Mentions=countIf(contains(content,\"pipeline.timing\"))\n}, by:{k8s.cluster.name}",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Counts log records containing candidate words; absence must not be interpreted as no document processing."
+    },
+    "21": {
+      "type": "markdown",
+      "content": "## 04 · API, security & users\nHTTP status coverage is confirmed across the selected pods. Endpoint detail is a fallback from http.route to endpoint.name; the earlier sample had zero http.route values. Unclassified means neither field was populated. Active users and exact probe exclusion remain pending."
+    },
+    "22": {
+      "type": "data",
+      "title": "API requests by status code",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize Requests=count(), by:{http.response.status_code}\n| sort Requests desc",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "23": {
+      "type": "data",
+      "title": "API 401 and 403 responses",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| makeTimeseries {Unauthorized=countIf(http.response.status_code==401,default:0), Forbidden=countIf(http.response.status_code==403,default:0)}, interval:15m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed. Status responses are not necessarily unique authentication failures."
+    },
+    "24": {
+      "type": "data",
+      "title": "API endpoint latency (P95), up to 6 by traffic",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| fieldsAdd Endpoint = coalesce(http.route, endpoint.name, \"Unclassified endpoint\")\n| makeTimeseries {P95=percentile(duration,95), Samples=count(default:0)}, by:{Endpoint}, interval:15m\n| fieldsAdd Total=arraySum(Samples)\n| sort Total desc\n| limit 6\n| fieldsRemove Samples, Total",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed. Uses route then endpoint.name; Unclassified when both absent."
+    },
+    "25": {
+      "type": "data",
+      "title": "API endpoint traffic and latency",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| fieldsAdd Endpoint = coalesce(http.route, endpoint.name, \"Unclassified endpoint\")\n| summarize Requests=count(), HTTP_4xx=countIf(http.response.status_code>=400 and http.response.status_code<=499), HTTP_5xx=countIf(http.response.status_code>=500 and http.response.status_code<=599), Avg=avg(duration), P95=percentile(duration,95), by:{Endpoint}\n| sort Requests desc\n| limit 50",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed HTTP root-server spans from MedExtract API pods, not extrapolated traffic. Includes health probes pending exact route classification; no equivalence with ELK access-log counts is assumed."
+    },
+    "26": {
+      "type": "data",
+      "title": "API request field coverage by cluster",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter dt.service.name == \"MedExtract\"\n| filter span.kind == \"server\" and request.is_root_span == true\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter isNotNull(http.response.status_code)\n| summarize Root_HTTP_Spans=count(), Status_Records=countIf(isNotNull(http.response.status_code)), Route_Records=countIf(isNotNull(http.route)), Endpoint_Records=countIf(isNotNull(endpoint.name)), URL_Path_Records=countIf(isNotNull(url.path)), User_ID_Records=countIf(isNotNull(user.id)), by:{k8s.cluster.name}\n| sort k8s.cluster.name asc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Coverage only; user.id counts do not imply authenticated active users."
+    },
+    "27": {
+      "type": "markdown",
+      "content": "## 05 · Errors & dependencies\nConfirmed application log severity and client/database trace coverage. An empty recent-error list can simply mean no matching error records within the chosen window."
+    },
+    "28": {
+      "type": "data",
+      "title": "Error / warning counts by backend pod",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Errors=countIf(Severity==\"ERROR\"), Warnings=countIf(Severity==\"WARN\" or Severity==\"WARNING\"), Info=countIf(Severity==\"INFO\"), None=countIf(Severity==\"NONE\"), Total_logs=count(), by:{k8s.cluster.name, k8s.pod.name}\n| sort Errors desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "29": {
+      "type": "data",
+      "title": "Error and warning trend",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| makeTimeseries {Errors=countIf(Severity==\"ERROR\",default:0), Warnings=countIf(Severity==\"WARNING\" or Severity==\"WARN\",default:0)}, interval:15m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Counts errors and warnings across all backend log records. Displays zero in intervals with no matching events where the source stream exists."
+    },
+    "30": {
+      "type": "data",
+      "title": "Recent backend errors (empty when no matching logs)",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| filter Severity==\"ERROR\"\n| fields timestamp, Severity, k8s.cluster.name, k8s.namespace.name, k8s.pod.name\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Metadata only. Inspect full error content in authorized Dynatrace Logs app."
+    },
+    "31": {
+      "type": "data",
+      "title": "Outbound dependency calls and latency",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter span.kind == \"client\"\n| filter isNotNull(server.address)\n| summarize Calls=count(), Avg_duration=avg(duration), P95_duration=percentile(duration,95), by:{server.address}\n| sort Calls desc\n| limit 30",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed client spans; observed call counts, not extrapolated traffic."
+    },
+    "32": {
+      "type": "data",
+      "title": "Database client latency",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter span.kind == \"client\"\n| filter isNotNull(db.system)\n| summarize Calls=count(), Average=avg(duration), P95=percentile(duration,95), by:{db.system}\n| sort Calls desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed database client spans; observed calls and duration."
+    },
+    "33": {
+      "type": "markdown",
+      "content": "## 06 · Platform & infrastructure\nCPU and memory metrics are confirmed at namespace and cluster scope. Pod filter does not apply to the namespace metrics. Restart and throttling telemetry was absent in the tested window; do not interpret missing metrics as zero."
+    },
+    "34": {
+      "type": "data",
+      "title": "Container CPU usage",
+      "query": "timeseries Value=sum(dt.kubernetes.container.cpu_usage, rollup:avg), by:{k8s.namespace.name,k8s.cluster.name}\n| filter k8s.namespace.name == $Namespace\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed namespace/cluster aggregate metric."
+    },
+    "35": {
+      "type": "data",
+      "title": "Container memory working set",
+      "query": "timeseries Value=sum(dt.kubernetes.container.memory_working_set, rollup:avg), by:{k8s.namespace.name,k8s.cluster.name}\n| filter k8s.namespace.name == $Namespace\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed namespace/cluster aggregate metric."
+    },
+    "36": {
+      "type": "data",
+      "title": "Backend pod log activity",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| summarize Logs=count(), Latest_log=max(timestamp), by:{k8s.cluster.name, Environment, k8s.pod.name}\n| sort Logs desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Log-emitting pods, not a live running-pod or availability count."
+    },
+    "37": {
+      "type": "data",
+      "title": "JSON severity extraction quality",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter $Cluster == \"All\" or k8s.cluster.name == $Cluster\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter $Environment == \"All\" or Environment == $Environment\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Total=count(), Parsed=countIf(Severity!=\"NONE\"), Missing=countIf(Severity==\"NONE\"), by:{k8s.cluster.name, Environment}\n| sort Total desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "NONE includes missing or unclassified JSON severity. Validate against native loglevel after any OpenPipeline change."
+    },
+    "38": {
+      "type": "markdown",
+      "content": "### Remaining migration validation\n• Run the business-marker coverage in the historical ELK window (15–16 December 2026, matching timezone and environment), or generate an approved non-production test job.\n• Confirm application queue and document event paths and outcomes before restoring business KPIs.\n• Confirm health-probe routes and span sampling before matching ELK request totals.\n• Confirm user identity source and pod-start metric/event; restart metrics are not pod starts.\n• Check query scan warnings; the prior 7-day queries reached the 500 GB scan limit."
+    }
+  },
+  "layouts": {
+    "1": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 4
+    },
+    "2": {
+      "x": 0,
+      "y": 4,
+      "w": 24,
+      "h": 2
+    },
+    "3": {
+      "x": 0,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "4": {
+      "x": 6,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "5": {
+      "x": 12,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "6": {
+      "x": 18,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "7": {
+      "x": 0,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "8": {
+      "x": 6,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "9": {
+      "x": 12,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "10": {
+      "x": 18,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "11": {
+      "x": 0,
+      "y": 14,
+      "w": 12,
+      "h": 7
+    },
+    "12": {
+      "x": 12,
+      "y": 14,
+      "w": 12,
+      "h": 7
+    },
+    "13": {
+      "x": 0,
+      "y": 21,
+      "w": 12,
+      "h": 6
+    },
+    "14": {
+      "x": 12,
+      "y": 21,
+      "w": 12,
+      "h": 6
+    },
+    "15": {
+      "x": 0,
+      "y": 27,
+      "w": 24,
+      "h": 3
+    },
+    "16": {
+      "x": 0,
+      "y": 30,
+      "w": 12,
+      "h": 7
+    },
+    "17": {
+      "x": 12,
+      "y": 30,
+      "w": 12,
+      "h": 7
+    },
+    "18": {
+      "x": 0,
+      "y": 37,
+      "w": 24,
+      "h": 3
+    },
+    "19": {
+      "x": 0,
+      "y": 40,
+      "w": 12,
+      "h": 7
+    },
+    "20": {
+      "x": 12,
+      "y": 40,
+      "w": 12,
+      "h": 7
+    },
+    "21": {
+      "x": 0,
+      "y": 47,
+      "w": 24,
+      "h": 3
+    },
+    "22": {
+      "x": 0,
+      "y": 50,
+      "w": 12,
+      "h": 7
+    },
+    "23": {
+      "x": 12,
+      "y": 50,
+      "w": 12,
+      "h": 7
+    },
+    "24": {
+      "x": 0,
+      "y": 57,
+      "w": 12,
+      "h": 7
+    },
+    "25": {
+      "x": 12,
+      "y": 57,
+      "w": 12,
+      "h": 7
+    },
+    "26": {
+      "x": 0,
+      "y": 64,
+      "w": 24,
+      "h": 6
+    },
+    "27": {
+      "x": 0,
+      "y": 70,
+      "w": 24,
+      "h": 2
+    },
+    "28": {
+      "x": 0,
+      "y": 72,
+      "w": 12,
+      "h": 7
+    },
+    "29": {
+      "x": 12,
+      "y": 72,
+      "w": 12,
+      "h": 7
+    },
+    "30": {
+      "x": 0,
+      "y": 79,
+      "w": 24,
+      "h": 6
+    },
+    "31": {
+      "x": 0,
+      "y": 85,
+      "w": 12,
+      "h": 7
+    },
+    "32": {
+      "x": 12,
+      "y": 85,
+      "w": 12,
+      "h": 7
+    },
+    "33": {
+      "x": 0,
+      "y": 92,
+      "w": 24,
+      "h": 3
+    },
+    "34": {
+      "x": 0,
+      "y": 95,
+      "w": 12,
+      "h": 7
+    },
+    "35": {
+      "x": 12,
+      "y": 95,
+      "w": 12,
+      "h": 7
+    },
+    "36": {
+      "x": 0,
+      "y": 102,
+      "w": 12,
+      "h": 7
+    },
+    "37": {
+      "x": 12,
+      "y": 102,
+      "w": 12,
+      "h": 7
+    },
+    "38": {
+      "x": 0,
+      "y": 109,
+      "w": 24,
+      "h": 4
+    }
+  },
+  "variables": [
+    {
+      "version": 2,
+      "key": "Namespace",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "app00237031-clinical-document-intelligence"
+    },
+    {
+      "version": 2,
+      "key": "Cluster",
+      "type": "csv",
+      "visible": true,
+      "editable": true,
+      "input": "All,arod05,arot05",
+      "multiple": false,
+      "defaultValue": "All"
+    },
+    {
+      "version": 2,
+      "key": "Environment",
+      "type": "csv",
+      "visible": true,
+      "editable": true,
+      "input": "All,DEV,SIT",
+      "multiple": false,
+      "defaultValue": "All"
+    },
+    {
+      "version": 2,
+      "key": "Pod",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "All"
+    }
+  ]
+}
