@@ -1,0 +1,944 @@
+{
+  "version": 21,
+  "variables": [
+    {
+      "version": 2,
+      "key": "Namespace",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "app00237031-clinical-document-intelligence"
+    },
+    {
+      "version": 2,
+      "key": "Cluster",
+      "type": "csv",
+      "visible": true,
+      "editable": true,
+      "input": "arod05,arot05",
+      "multiple": true,
+      "defaultValue": [
+        "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
+      ]
+    },
+    {
+      "version": 2,
+      "key": "Environment",
+      "type": "csv",
+      "visible": true,
+      "editable": true,
+      "input": "DEV,SIT,Other",
+      "multiple": true,
+      "defaultValue": [
+        "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
+      ]
+    },
+    {
+      "version": 2,
+      "key": "Pod",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "All"
+    },
+    {
+      "version": 2,
+      "key": "Release",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "All"
+    },
+    {
+      "version": 2,
+      "key": "User",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "All"
+    },
+    {
+      "version": 2,
+      "key": "Job_ID",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "All"
+    },
+    {
+      "version": 2,
+      "key": "Document_ID",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "All"
+    }
+  ],
+  "tiles": {
+    "1": {
+      "type": "markdown",
+      "content": "# MedExtract | Application Observability\nELK migration · NonProduction · OpenShift / Grail\n\nUse the global time picker and filters. Default timeframe is 2 hours to reduce scan-limit risk. Business tiles labelled **mapping check** need comparison with ELK event filters; null or empty is not zero. The parsed backend severity query is confirmed in Dynatrace. Review scan warnings before using counts."
+    },
+    "2": {
+      "type": "markdown",
+      "content": "## 01 · Overview\nBusiness indicators and application health. User applies to API tiles. Job_ID and Document_ID apply to drill-down. Release is a candidate log field; keep All until verified."
+    },
+    "3": {
+      "type": "data",
+      "title": "API requests · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| summarize Rows = count(), Value = count()\n| fields Result = if(Rows > 0, Value, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK."
+    },
+    "4": {
+      "type": "data",
+      "title": "API 5xx · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| summarize Rows = count(), Value = countIf(HTTP_Status >= 500 and HTTP_Status <= 599)\n| fields Result = if(Rows > 0, Value, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK."
+    },
+    "5": {
+      "type": "data",
+      "title": "Jobs submitted · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\"))\n| summarize Matched = countIf(Event == \"queue.accepted\"), by:{Job}\n| summarize Known_Jobs = count(), KPI = countIf(Matched > 0)\n| fields Count = if(Known_Jobs > 0, KPI, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional queue event mapping. Counts distinct job IDs with the specified event in the selected timeframe. A failed event can be an attempt; validate terminal/exhaustion rules and deduplication against ELK."
+    },
+    "6": {
+      "type": "data",
+      "title": "Jobs completed · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\"))\n| summarize Matched = countIf(Event == \"queue.completed\"), by:{Job}\n| summarize Known_Jobs = count(), KPI = countIf(Matched > 0)\n| fields Count = if(Known_Jobs > 0, KPI, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional queue event mapping. Counts distinct job IDs with the specified event in the selected timeframe. A failed event can be an attempt; validate terminal/exhaustion rules and deduplication against ELK."
+    },
+    "7": {
+      "type": "data",
+      "title": "Jobs failed / exhausted · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\"))\n| summarize Matched = countIf(Event == \"queue.failed\" or Event == \"queue.exhausted\"), by:{Job}\n| summarize Known_Jobs = count(), KPI = countIf(Matched > 0)\n| fields Count = if(Known_Jobs > 0, KPI, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional queue event mapping. Counts distinct job IDs with the specified event in the selected timeframe. A failed event can be an attempt; validate terminal/exhaustion rules and deduplication against ELK."
+    },
+    "8": {
+      "type": "data",
+      "title": "Backend errors",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Backend_Errors = countIf(Severity == \"ERROR\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed JSON log.level extraction. Scope: MedExtract backend pods; check query warnings before interpreting."
+    },
+    "9": {
+      "type": "data",
+      "title": "Active users · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| filter isNotNull(User_ID)\n| summarize Rows = count(), Value = countDistinctExact(User_ID)\n| fields Result = if(Rows > 0, Value, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK. Distinct user IDs only."
+    },
+    "10": {
+      "type": "data",
+      "title": "Backend pod starts · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter Event == \"pod.started\"\n| summarize Rows = count(), Value = count()\n| fields Result = if(Rows > 0, Value, else: null)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Candidate pod.started log event. No verified pod-start data; do not substitute container restart counts."
+    },
+    "11": {
+      "type": "data",
+      "title": "Job outcome events · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\"))\n| makeTimeseries {Submitted = countIf(Event == \"queue.accepted\", default:0), Completed = countIf(Event == \"queue.completed\", default:0), Failed = countIf(Event == \"queue.failed\" or Event == \"queue.exhausted\", default:0)}, interval:30m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Counts event records by time bin, not distinct jobs; validate exact ELK aggregation."
+    },
+    "12": {
+      "type": "data",
+      "title": "Pipeline wall time per document (s) · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter (Event == \"pipeline.timing\" or Event == \"pipeline.document\") and isNotNull(Document)\n| fieldsAdd Duration_s = coalesce(toDouble(Labels[duration_s]), toDouble(jsonField(content, \"duration_s\"))), Pages = coalesce(toDouble(Labels[pages]), toDouble(jsonField(content, \"pages\"))), Seconds_per_page = coalesce(toDouble(Labels[s_per_page]), toDouble(jsonField(content, \"s_per_page\"))), OCR_s = coalesce(toDouble(Labels[ocr_s]), toDouble(jsonField(content, \"ocr_s\"))), Preprocess_s = coalesce(toDouble(Labels[preprocess_s]), toDouble(jsonField(content, \"preprocess_s\"))), Mapper_s = coalesce(toDouble(Labels[mapper_s]), toDouble(jsonField(content, \"mapper_s\"))), Planner_s = coalesce(toDouble(Labels[planner_s]), toDouble(jsonField(content, \"planner_s\"))), Extractor_s = coalesce(toDouble(Labels[extractor_s]), toDouble(jsonField(content, \"extractor_s\"))), Summarizer_s = coalesce(toDouble(Labels[summarizer_s]), toDouble(jsonField(content, \"summarizer_s\"))), Max_RSS_MB = coalesce(toDouble(Labels[max_rss_mb]), toDouble(jsonField(content, \"max_rss_mb\"))), Tokens = coalesce(toDouble(Labels[tokens]), toDouble(jsonField(content, \"tokens\"))), Cost = coalesce(toDouble(Labels[cost]), toDouble(jsonField(content, \"cost\")))\n| filter isNotNull(Duration_s)\n| makeTimeseries {Average_s = avg(Duration_s), P95_s = percentile(Duration_s,95), Max_s = max(Duration_s)}, interval:30m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Candidate document timing events; confirm Duration_s is full wall time rather than one stage."
+    },
+    "13": {
+      "type": "data",
+      "title": "Backend severity totals",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Total = count(), by:{Severity}\n| sort Total desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Confirmed log.level extraction, normalized to uppercase; NONE includes missing values."
+    },
+    "14": {
+      "type": "data",
+      "title": "Backend severity over time",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| makeTimeseries {Errors = countIf(Severity == \"ERROR\", default:0), Warnings = countIf(Severity == \"WARN\" or Severity == \"WARNING\", default:0), Info = countIf(Severity == \"INFO\", default:0), None = countIf(Severity == \"NONE\", default:0)}, interval:15m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "15": {
+      "type": "markdown",
+      "content": "## 02 · Jobs & pipeline\nCandidate business events and execution records. Job completion, retry and duration semantics must match the original ELK definitions."
+    },
+    "16": {
+      "type": "data",
+      "title": "Job execution timing (seconds) · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter Event == \"pipeline.job\" and isNotNull(Job)\n| fieldsAdd Outcome = coalesce(toString(Labels[outcome]), toString(Labels[status]), toString(jsonField(content, \"outcome\")), toString(jsonField(content, \"status\")))\n| fieldsAdd Queue_wait_s = coalesce(toDouble(Labels[queue_wait_s]), toDouble(jsonField(content, \"queue_wait_s\"))), Run_s = coalesce(toDouble(Labels[run_s]), toDouble(jsonField(content, \"run_s\"))), End_to_end_s = coalesce(toDouble(Labels[end_to_end_s]), toDouble(jsonField(content, \"end_to_end_s\"))), Attempts = coalesce(toDouble(Labels[attempts]), toDouble(jsonField(content, \"attempts\"))), Requeues = coalesce(toDouble(Labels[requeues]), toDouble(jsonField(content, \"requeues\")))\n| makeTimeseries {Queue_wait_avg = avg(Queue_wait_s), Run_avg = avg(Run_s), End_to_end_avg = avg(End_to_end_s), Run_p95 = percentile(Run_s,95)}, interval:30m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional ELK mapping: field names and event semantics were not confirmed in screenshots. Validate against the original Kibana query; empty/null is not proof of zero activity."
+    },
+    "17": {
+      "type": "data",
+      "title": "Job outcome by worker · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\"))\n| summarize Events = count(), by:{Event, Worker=k8s.pod.name}\n| sort Events desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional ELK mapping: field names and event semantics were not confirmed in screenshots. Validate against the original Kibana query; empty/null is not proof of zero activity."
+    },
+    "18": {
+      "type": "data",
+      "title": "Job summary · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter Event == \"pipeline.job\" and isNotNull(Job)\n| fieldsAdd Outcome = coalesce(toString(Labels[outcome]), toString(Labels[status]), toString(jsonField(content, \"outcome\")), toString(jsonField(content, \"status\")))\n| fieldsAdd Queue_wait_s = coalesce(toDouble(Labels[queue_wait_s]), toDouble(jsonField(content, \"queue_wait_s\"))), Run_s = coalesce(toDouble(Labels[run_s]), toDouble(jsonField(content, \"run_s\"))), End_to_end_s = coalesce(toDouble(Labels[end_to_end_s]), toDouble(jsonField(content, \"end_to_end_s\"))), Attempts = coalesce(toDouble(Labels[attempts]), toDouble(jsonField(content, \"attempts\"))), Requeues = coalesce(toDouble(Labels[requeues]), toDouble(jsonField(content, \"requeues\")))\n| sort timestamp desc\n| dedup Job, k8s.cluster.name\n| fields timestamp, Job, Outcome, Queue_wait_s, Run_s, End_to_end_s, Attempts, Requeues, Worker=k8s.pod.name\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Candidate pipeline.job summary records; in-progress jobs without summary events are absent. Use the queue lifecycle table below for event timestamps."
+    },
+    "19": {
+      "type": "data",
+      "title": "Queue lifecycle · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\"))\n| summarize Submitted = min(if(Event == \"queue.accepted\", timestamp, else:null)), First_started = min(if(Event == \"queue.started\", timestamp, else:null)), Last_started = max(if(Event == \"queue.started\", timestamp, else:null)), Last_terminal = max(if(Event == \"queue.completed\" or Event == \"queue.failed\" or Event == \"queue.exhausted\", timestamp, else:null)), Start_events = countIf(Event == \"queue.started\"), Failed_events = countIf(Event == \"queue.failed\" or Event == \"queue.exhausted\"), Completed_events = countIf(Event == \"queue.completed\"), by:{Job, k8s.cluster.name}\n| sort Submitted desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Observed queue events within the selected timeframe; cross-window jobs may be incomplete. Failed events can be retries."
+    },
+    "20": {
+      "type": "markdown",
+      "content": "## 03 · Job & document drill-down\nEnter the exact Job_ID and/or Document_ID above (All disables a filter). Tables avoid raw clinical document text. Only IDs and processing attributes are displayed."
+    },
+    "21": {
+      "type": "data",
+      "title": "Selected job events · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter isNotNull(Job)\n| filter $Job_ID == \"All\" or Job == $Job_ID\n| filter $Document_ID == \"All\" or Document == $Document_ID\n| filter in(Event, array(\"queue.accepted\", \"queue.started\", \"queue.completed\", \"queue.failed\", \"queue.exhausted\")) or Event == \"pipeline.job\" or Event == \"pipeline.timing\" or Event == \"pipeline.document\"\n| fields timestamp, Event, Job, Document, k8s.cluster.name, Worker=k8s.pod.name\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional ELK mapping: field names and event semantics were not confirmed in screenshots. Validate against the original Kibana query; empty/null is not proof of zero activity."
+    },
+    "22": {
+      "type": "data",
+      "title": "Selected job outcome · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter Event == \"pipeline.job\" and isNotNull(Job)\n| fieldsAdd Outcome = coalesce(toString(Labels[outcome]), toString(Labels[status]), toString(jsonField(content, \"outcome\")), toString(jsonField(content, \"status\")))\n| fieldsAdd Queue_wait_s = coalesce(toDouble(Labels[queue_wait_s]), toDouble(jsonField(content, \"queue_wait_s\"))), Run_s = coalesce(toDouble(Labels[run_s]), toDouble(jsonField(content, \"run_s\"))), End_to_end_s = coalesce(toDouble(Labels[end_to_end_s]), toDouble(jsonField(content, \"end_to_end_s\"))), Attempts = coalesce(toDouble(Labels[attempts]), toDouble(jsonField(content, \"attempts\"))), Requeues = coalesce(toDouble(Labels[requeues]), toDouble(jsonField(content, \"requeues\")))\n| filter $Job_ID == \"All\" or Job == $Job_ID\n| filter $Document_ID == \"All\" or Document == $Document_ID\n| fields timestamp, Job, Document, Outcome, Queue_wait_s, Run_s, End_to_end_s, Attempts, Requeues, Worker=k8s.pod.name\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional ELK mapping: field names and event semantics were not confirmed in screenshots. Validate against the original Kibana query; empty/null is not proof of zero activity."
+    },
+    "23": {
+      "type": "data",
+      "title": "Document stage breakdown (seconds) · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter (Event == \"pipeline.timing\" or Event == \"pipeline.document\") and isNotNull(Document)\n| fieldsAdd Duration_s = coalesce(toDouble(Labels[duration_s]), toDouble(jsonField(content, \"duration_s\"))), Pages = coalesce(toDouble(Labels[pages]), toDouble(jsonField(content, \"pages\"))), Seconds_per_page = coalesce(toDouble(Labels[s_per_page]), toDouble(jsonField(content, \"s_per_page\"))), OCR_s = coalesce(toDouble(Labels[ocr_s]), toDouble(jsonField(content, \"ocr_s\"))), Preprocess_s = coalesce(toDouble(Labels[preprocess_s]), toDouble(jsonField(content, \"preprocess_s\"))), Mapper_s = coalesce(toDouble(Labels[mapper_s]), toDouble(jsonField(content, \"mapper_s\"))), Planner_s = coalesce(toDouble(Labels[planner_s]), toDouble(jsonField(content, \"planner_s\"))), Extractor_s = coalesce(toDouble(Labels[extractor_s]), toDouble(jsonField(content, \"extractor_s\"))), Summarizer_s = coalesce(toDouble(Labels[summarizer_s]), toDouble(jsonField(content, \"summarizer_s\"))), Max_RSS_MB = coalesce(toDouble(Labels[max_rss_mb]), toDouble(jsonField(content, \"max_rss_mb\"))), Tokens = coalesce(toDouble(Labels[tokens]), toDouble(jsonField(content, \"tokens\"))), Cost = coalesce(toDouble(Labels[cost]), toDouble(jsonField(content, \"cost\")))\n| filter $Job_ID == \"All\" or Job == $Job_ID\n| filter $Document_ID == \"All\" or Document == $Document_ID\n| summarize OCR=avg(OCR_s), Preprocess=avg(Preprocess_s), Mapper=avg(Mapper_s), Planner=avg(Planner_s), Extractor=avg(Extractor_s), Summarizer=avg(Summarizer_s)",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional ELK mapping: field names and event semantics were not confirmed in screenshots. Validate against the original Kibana query; empty/null is not proof of zero activity. Average across selected document timing records."
+    },
+    "24": {
+      "type": "data",
+      "title": "Documents: time, stages, memory, tokens, cost · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd Event = coalesce(toString(jsonField(content, \"event.name\")), toString(jsonField(content, \"event.action\")), toString(Labels[event_name]), toString(Labels[event]), toString(jsonField(content, \"message\")))\n| fieldsAdd Job = coalesce(toString(Labels[job_id]), toString(jsonField(content, \"job_id\")), toString(jsonField(content, \"job.id\")))\n| fieldsAdd Document = coalesce(toString(Labels[document_id]), toString(jsonField(content, \"document_id\")), toString(jsonField(content, \"document.id\")))\n| filter (Event == \"pipeline.timing\" or Event == \"pipeline.document\") and isNotNull(Document)\n| fieldsAdd Duration_s = coalesce(toDouble(Labels[duration_s]), toDouble(jsonField(content, \"duration_s\"))), Pages = coalesce(toDouble(Labels[pages]), toDouble(jsonField(content, \"pages\"))), Seconds_per_page = coalesce(toDouble(Labels[s_per_page]), toDouble(jsonField(content, \"s_per_page\"))), OCR_s = coalesce(toDouble(Labels[ocr_s]), toDouble(jsonField(content, \"ocr_s\"))), Preprocess_s = coalesce(toDouble(Labels[preprocess_s]), toDouble(jsonField(content, \"preprocess_s\"))), Mapper_s = coalesce(toDouble(Labels[mapper_s]), toDouble(jsonField(content, \"mapper_s\"))), Planner_s = coalesce(toDouble(Labels[planner_s]), toDouble(jsonField(content, \"planner_s\"))), Extractor_s = coalesce(toDouble(Labels[extractor_s]), toDouble(jsonField(content, \"extractor_s\"))), Summarizer_s = coalesce(toDouble(Labels[summarizer_s]), toDouble(jsonField(content, \"summarizer_s\"))), Max_RSS_MB = coalesce(toDouble(Labels[max_rss_mb]), toDouble(jsonField(content, \"max_rss_mb\"))), Tokens = coalesce(toDouble(Labels[tokens]), toDouble(jsonField(content, \"tokens\"))), Cost = coalesce(toDouble(Labels[cost]), toDouble(jsonField(content, \"cost\")))\n| filter $Job_ID == \"All\" or Job == $Job_ID\n| filter $Document_ID == \"All\" or Document == $Document_ID\n| fields timestamp, Job, Document, Pages, Duration_s, Seconds_per_page, OCR_s, Preprocess_s, Mapper_s, Planner_s, Extractor_s, Summarizer_s, Max_RSS_MB, Tokens, Cost\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional ELK mapping: field names and event semantics were not confirmed in screenshots. Validate against the original Kibana query; empty/null is not proof of zero activity. Cost units and token definition must be confirmed."
+    },
+    "25": {
+      "type": "markdown",
+      "content": "## 04 · API, security & users\nCandidate HTTP fields from JSON. Common health-probe paths are excluded; confirm the exact probes and one-record-per-request logic with ELK."
+    },
+    "26": {
+      "type": "data",
+      "title": "Requests by HTTP status · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| makeTimeseries Requests=count(default:0), by:{HTTP_Status}, interval:30m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK."
+    },
+    "27": {
+      "type": "data",
+      "title": "P95 latency by route, top 6 by traffic (ms) · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| filter isNotNull(Route) and isNotNull(Latency_ms)\n| makeTimeseries {P95_ms=percentile(Latency_ms,95), Request_samples=count(default:0)}, by:{Route}, interval:30m\n| fieldsAdd Total_samples=arraySum(Request_samples)\n| sort Total_samples desc\n| limit 6\n| fieldsRemove Request_samples, Total_samples",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK. Top routes by samples with latency."
+    },
+    "28": {
+      "type": "data",
+      "title": "API traffic and latency by route · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| filter isNotNull(Route)\n| summarize Requests=count(), HTTP_4xx=countIf(HTTP_Status>=400 and HTTP_Status<=499), HTTP_5xx=countIf(HTTP_Status>=500 and HTTP_Status<=599), Avg_ms=avg(Latency_ms), P95_ms=percentile(Latency_ms,95), by:{Route}\n| sort Requests desc\n| limit 50",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK."
+    },
+    "29": {
+      "type": "data",
+      "title": "Authentication-related HTTP responses · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| makeTimeseries {Unauthorized_401=countIf(HTTP_Status==401, default:0), Forbidden_403=countIf(HTTP_Status==403, default:0)}, interval:30m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK. 401/403 responses are not necessarily individual authentication failures."
+    },
+    "30": {
+      "type": "data",
+      "title": "Unique active users over time · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| filter isNotNull(User_ID)\n| makeTimeseries Users=countDistinctExact(User_ID), interval:30m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Provisional HTTP access-log mapping. Assumes a single qualifying status-bearing record per request; common probe paths excluded. Validate actual fields, probe routes and deduplication against ELK."
+    },
+    "31": {
+      "type": "data",
+      "title": "API field coverage · mapping check",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| filter contains(k8s.pod.name, \"medextract-backend-api\")\n| fieldsAdd Labels = jsonField(content, \"labels\")\n| fieldsAdd HTTP_Status = coalesce(toLong(jsonField(content, \"http.response.status_code\")), toLong(jsonField(content, \"http.status_code\")), toLong(jsonField(content, \"status_code\")), toLong(Labels[status_code]))\n| fieldsAdd Route = coalesce(toString(jsonField(content, \"http.route\")), toString(jsonField(content, \"route\")), toString(Labels[route]))\n| fieldsAdd Latency_ms = coalesce(toDouble(jsonField(content, \"duration_ms\")), toDouble(jsonField(content, \"response_time_ms\")), toDouble(Labels[duration_ms]))\n| fieldsAdd User_ID = coalesce(toString(jsonField(content, \"user.id\")), toString(jsonField(content, \"user_id\")), toString(Labels[user_id]))\n| filter $User == \"All\" or User_ID == $User\n| filter HTTP_Status >= 100 and HTTP_Status <= 599\n| filter isNull(Route) or not in(Route, array(\"/health\", \"/healthz\", \"/ready\", \"/readyz\", \"/live\", \"/livez\", \"/actuator/health\"))\n| summarize Status_records=count(), Route_records=countIf(isNotNull(Route)), Latency_records=countIf(isNotNull(Latency_ms)), User_records=countIf(isNotNull(User_ID))",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Candidate-field coverage, not proof of full ingestion. If no status records, validate JSON field paths."
+    },
+    "32": {
+      "type": "markdown",
+      "content": "## 05 · Errors & dependencies\nApplication log severities use the confirmed JSON field. Dependency charts require distributed traces and their Kubernetes metadata; they are not confirmed."
+    },
+    "33": {
+      "type": "data",
+      "title": "Error / warning counts by backend pod",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Errors=countIf(Severity==\"ERROR\"), Warnings=countIf(Severity==\"WARN\" or Severity==\"WARNING\"), Info=countIf(Severity==\"INFO\"), None=countIf(Severity==\"NONE\"), Total_logs=count(), by:{k8s.cluster.name, k8s.pod.name}\n| sort Errors desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "34": {
+      "type": "data",
+      "title": "Error and warning trend",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| filter Severity==\"ERROR\" or Severity==\"WARN\" or Severity==\"WARNING\"\n| makeTimeseries {Errors=countIf(Severity==\"ERROR\", default:0), Warnings=countIf(Severity==\"WARN\" or Severity==\"WARNING\", default:0)}, interval:15m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "35": {
+      "type": "data",
+      "title": "Recent backend error records (metadata)",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| filter Severity==\"ERROR\"\n| fields timestamp, Severity, k8s.cluster.name, k8s.namespace.name, k8s.pod.name\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Metadata only. Inspect full error content in authorized Dynatrace Logs app."
+    },
+    "36": {
+      "type": "data",
+      "title": "Outbound dependency calls and latency · trace coverage check",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter span.kind == \"client\"\n| filter isNotNull(server.address)\n| summarize Calls=count(), Avg_duration=avg(duration), P95_duration=percentile(duration,95), by:{server.address}\n| sort Calls desc\n| limit 30",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Requires client spans with namespace/cluster metadata and server.address."
+    },
+    "37": {
+      "type": "data",
+      "title": "Database client latency · trace coverage check",
+      "query": "fetch spans\n| filter k8s.namespace.name == $Namespace\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter span.kind == \"client\"\n| filter isNotNull(db.system)\n| summarize Calls=count(), Average=avg(duration), P95=percentile(duration,95), by:{db.system}\n| sort Calls desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Requires database client spans and db.system. A blank result does not establish no dependency."
+    },
+    "38": {
+      "type": "markdown",
+      "content": "## 06 · Platform & infrastructure\nKubernetes metrics below are namespace/cluster scoped. Pod, Release, User, Job_ID and Document_ID do not apply to these metrics. Metric availability has not been verified."
+    },
+    "39": {
+      "type": "data",
+      "title": "Container CPU usage · metric coverage check",
+      "query": "timeseries Value=sum(dt.kubernetes.container.cpu_usage, rollup:avg), by:{k8s.namespace.name,k8s.cluster.name}\n| filter k8s.namespace.name == $Namespace\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Requires Kubernetes metric data for this namespace and cluster. Restart metric is not the same as original pod-start count."
+    },
+    "40": {
+      "type": "data",
+      "title": "Container memory working set · metric coverage check",
+      "query": "timeseries Value=sum(dt.kubernetes.container.memory_working_set, rollup:avg), by:{k8s.namespace.name,k8s.cluster.name}\n| filter k8s.namespace.name == $Namespace\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Requires Kubernetes metric data for this namespace and cluster. Restart metric is not the same as original pod-start count."
+    },
+    "41": {
+      "type": "data",
+      "title": "Container restarts (metric) · metric coverage check",
+      "query": "timeseries Value=sum(dt.kubernetes.container.restarts, rollup:avg), by:{k8s.namespace.name,k8s.cluster.name}\n| filter k8s.namespace.name == $Namespace\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Requires Kubernetes metric data for this namespace and cluster. Restart metric is not the same as original pod-start count."
+    },
+    "42": {
+      "type": "data",
+      "title": "Container CPU throttled · metric coverage check",
+      "query": "timeseries Value=sum(dt.kubernetes.container.cpu_throttled, rollup:avg), by:{k8s.namespace.name,k8s.cluster.name}\n| filter k8s.namespace.name == $Namespace\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(k8s.cluster.name == \"arod05\", \"DEV\", else: if(k8s.cluster.name == \"arot05\", \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Requires Kubernetes metric data for this namespace and cluster. Restart metric is not the same as original pod-start count."
+    },
+    "43": {
+      "type": "data",
+      "title": "Backend pod log activity",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| summarize Logs=count(), Latest_log=max(timestamp), by:{k8s.cluster.name, Environment, k8s.pod.name}\n| sort Logs desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "Log-emitting pods, not a live running-pod or availability count."
+    },
+    "44": {
+      "type": "data",
+      "title": "JSON severity extraction quality",
+      "query": "fetch logs, bucket:{\"default_logs\"}\n| filter k8s.namespace.name == $Namespace\n| filter contains(k8s.pod.name, \"medextract-backend\")\n| filter in(k8s.cluster.name, array($Cluster))\n| fieldsAdd Environment = if(contains(k8s.pod.name, \"-deployment-dev-\"), \"DEV\", else: if(contains(k8s.pod.name, \"-deployment-sit-\"), \"SIT\", else: \"Other\"))\n| filter in(Environment, array($Environment))\n| filter $Pod == \"All\" or contains(k8s.pod.name, $Pod)\n| filter $Release == \"All\" or toString(jsonField(content, \"service.version\")) == $Release or toString(jsonField(content, \"release\")) == $Release\n| fieldsAdd Severity = coalesce(upper(toString(jsonField(content, \"log.level\"))), \"NONE\")\n| summarize Total=count(), Parsed=countIf(Severity!=\"NONE\"), Missing=countIf(Severity==\"NONE\"), by:{k8s.cluster.name, Environment}\n| sort Total desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "description": "NONE includes missing or unclassified JSON severity. Validate against native loglevel after any OpenPipeline change."
+    },
+    "45": {
+      "type": "markdown",
+      "content": "### Migration validation\n1. Use the same time window/environment in Kibana and Dynatrace. Inspect scan warnings (500 GB cap reached in prior screenshots). 2. Validate HTTP status, route, duration units and unique user fields against real records. 3. Validate queue event names, retries and terminal states against ELK saved objects. 4. Confirm summary/timing fields, pod-start source and Kubernetes metrics. Consider a dedicated MedExtract log bucket and OpenPipeline parsing before broadening the dashboard timeframe. No fixed KPI values are embedded."
+    }
+  },
+  "layouts": {
+    "1": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 4
+    },
+    "2": {
+      "x": 0,
+      "y": 4,
+      "w": 24,
+      "h": 2
+    },
+    "3": {
+      "x": 0,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "4": {
+      "x": 6,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "5": {
+      "x": 12,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "6": {
+      "x": 18,
+      "y": 6,
+      "w": 6,
+      "h": 4
+    },
+    "7": {
+      "x": 0,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "8": {
+      "x": 6,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "9": {
+      "x": 12,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "10": {
+      "x": 18,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    "11": {
+      "x": 0,
+      "y": 14,
+      "w": 12,
+      "h": 7
+    },
+    "12": {
+      "x": 12,
+      "y": 14,
+      "w": 12,
+      "h": 7
+    },
+    "13": {
+      "x": 0,
+      "y": 21,
+      "w": 12,
+      "h": 6
+    },
+    "14": {
+      "x": 12,
+      "y": 21,
+      "w": 12,
+      "h": 6
+    },
+    "15": {
+      "x": 0,
+      "y": 27,
+      "w": 24,
+      "h": 2
+    },
+    "16": {
+      "x": 0,
+      "y": 29,
+      "w": 12,
+      "h": 7
+    },
+    "17": {
+      "x": 12,
+      "y": 29,
+      "w": 12,
+      "h": 7
+    },
+    "18": {
+      "x": 0,
+      "y": 36,
+      "w": 24,
+      "h": 9
+    },
+    "19": {
+      "x": 0,
+      "y": 45,
+      "w": 24,
+      "h": 9
+    },
+    "20": {
+      "x": 0,
+      "y": 54,
+      "w": 24,
+      "h": 2
+    },
+    "21": {
+      "x": 0,
+      "y": 56,
+      "w": 24,
+      "h": 8
+    },
+    "22": {
+      "x": 0,
+      "y": 64,
+      "w": 24,
+      "h": 8
+    },
+    "23": {
+      "x": 0,
+      "y": 72,
+      "w": 12,
+      "h": 6
+    },
+    "24": {
+      "x": 12,
+      "y": 72,
+      "w": 12,
+      "h": 8
+    },
+    "25": {
+      "x": 0,
+      "y": 80,
+      "w": 24,
+      "h": 2
+    },
+    "26": {
+      "x": 0,
+      "y": 82,
+      "w": 12,
+      "h": 7
+    },
+    "27": {
+      "x": 12,
+      "y": 82,
+      "w": 12,
+      "h": 7
+    },
+    "28": {
+      "x": 0,
+      "y": 89,
+      "w": 12,
+      "h": 8
+    },
+    "29": {
+      "x": 12,
+      "y": 89,
+      "w": 12,
+      "h": 8
+    },
+    "30": {
+      "x": 0,
+      "y": 97,
+      "w": 12,
+      "h": 6
+    },
+    "31": {
+      "x": 12,
+      "y": 97,
+      "w": 12,
+      "h": 6
+    },
+    "32": {
+      "x": 0,
+      "y": 103,
+      "w": 24,
+      "h": 2
+    },
+    "33": {
+      "x": 0,
+      "y": 105,
+      "w": 12,
+      "h": 8
+    },
+    "34": {
+      "x": 12,
+      "y": 105,
+      "w": 12,
+      "h": 8
+    },
+    "35": {
+      "x": 0,
+      "y": 113,
+      "w": 24,
+      "h": 7
+    },
+    "36": {
+      "x": 0,
+      "y": 120,
+      "w": 12,
+      "h": 8
+    },
+    "37": {
+      "x": 12,
+      "y": 120,
+      "w": 12,
+      "h": 8
+    },
+    "38": {
+      "x": 0,
+      "y": 128,
+      "w": 24,
+      "h": 2
+    },
+    "39": {
+      "x": 0,
+      "y": 130,
+      "w": 12,
+      "h": 7
+    },
+    "40": {
+      "x": 12,
+      "y": 130,
+      "w": 12,
+      "h": 7
+    },
+    "41": {
+      "x": 0,
+      "y": 137,
+      "w": 12,
+      "h": 7
+    },
+    "42": {
+      "x": 12,
+      "y": 137,
+      "w": 12,
+      "h": 7
+    },
+    "43": {
+      "x": 0,
+      "y": 144,
+      "w": 12,
+      "h": 8
+    },
+    "44": {
+      "x": 12,
+      "y": 144,
+      "w": 12,
+      "h": 8
+    },
+    "45": {
+      "x": 0,
+      "y": 152,
+      "w": 24,
+      "h": 4
+    }
+  },
+  "settings": {
+    "defaultTimeframe": {
+      "enabled": true,
+      "value": {
+        "from": "now()-2h",
+        "to": "now()"
+      }
+    }
+  }
+}
