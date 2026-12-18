@@ -138,3 +138,71 @@ fetch logs, bucket:{"default_logs"}, from: -2h
 | sort Total desc
 | limit 30
 
+
+
+
+
+
+
+
+
+
+fetch spans, from: -2h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter span.kind == "server"
+| summarize {
+    Total_Spans = count(),
+    HTTP_Status_Available = countIf(isNotNull(http.response.status_code)),
+    Route_Available = countIf(isNotNull(http.route)),
+    Root_Requests = countIf(request.is_root_span == true)
+}, by:{
+    k8s.cluster.name,
+    k8s.pod.name,
+    dt.service.name
+}
+
+
+
+
+fetch logs, bucket:{"default_logs"}, from: -2h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| limit 2000
+| parse content, "JSON:payload"
+| fieldsAdd JSON_Field = recordKeys(payload)
+| expand JSON_Field
+| summarize Records = count(),
+    by:{JSON_Field}
+| sort Records desc
+
+
+
+fetch logs, bucket:{"default_logs"}, from: -2h
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend-worker")
+| parse content, "JSON:payload"
+| filter isNotNull(payload[labels])
+| fieldsAdd Label_Field = recordKeys(payload[labels])
+| expand Label_Field
+| summarize Records = count(),
+    by:{Label_Field}
+| sort Records desc
+
+
+
+
+
+fetch logs, bucket:{"default_logs"}
+| filter k8s.namespace.name == "app00237031-clinical-document-intelligence"
+| filter contains(k8s.pod.name, "medextract-backend")
+| fieldsAdd severity = upper(toString(jsonField(content, "log.level")))
+| makeTimeseries {
+    Errors = countIf(severity == "ERROR", default:0),
+    Warnings = countIf(severity == "WARNING"
+        or severity == "WARN", default:0)
+}, interval:15m
+
+
+
+
+
