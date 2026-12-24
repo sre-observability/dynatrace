@@ -30,3 +30,19 @@ fetch spans
     avg_response_time = avg(duration),
     p95_response_time = percentile(duration, 95)
 }, by: {dt.entity.service}
+
+
+timeseries {
+    requests = sum(dt.service.request.count),
+    failures = sum(dt.service.request.failure_count),
+    avg_response = avg(dt.service.request.response_time),
+    p95_response = percentile(dt.service.request.response_time, 95)
+}, by: {dt.smartscape.service}
+| fieldsAdd service_ids = toSmartscapeId(
+    array(
+        "SERVICE-91A24CA43C34ABB6",
+        "SERVICE-B745715A7751C6E9"
+    )[]
+)
+| filter in(dt.smartscape.service, service_ids)
+| fieldsRemove service_ids
