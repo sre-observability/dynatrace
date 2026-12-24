@@ -1,78 +1,44 @@
-fetch spans
-| filter dt.entity.service == "SERVICE-B745715A7751C6E9"
-| filter request.is_root_span == true
-| summarize requests = count(), by: {
+timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),
+    by: {status},
+    filter: {
+        k8s.cluster.name == "arot07"
+        and k8s.namespace.name == "app00005889-meminqui-wlp"
+    }
+
+
+timeseries {
+    errors = sum(dt.log.status_per_entity_count,
+        filter: {status == "ERROR"}, scalar: true),
+    warnings = sum(dt.log.status_per_entity_count,
+        filter: {status == "WARN"}, scalar: true),
+    info = sum(dt.log.status_per_entity_count,
+        filter: {status == "INFO"}, scalar: true),
+    none = sum(dt.log.status_per_entity_count,
+        filter: {status == "NONE"}, scalar: true)
+},
+by: {
     k8s.cluster.name,
     k8s.namespace.name,
-    k8s.workload.name,
-    k8s.workload.kind
+    k8s.workload.name
+},
+filter: {
+    k8s.cluster.name == "arot07"
+    and k8s.namespace.name == "app00005889-meminqui-wlp"
 }
-| sort requests desc
 
 
 
 
 
-fetch dt.entity.service
-| filter id == "SERVICE-B745715A7751C6E9"
-| fields id, entity.name, tags
-| expand tags
-
-
-
-
-fetch logs
-| filter k8s.cluster.name == "arot07"
-| filter k8s.namespace.name == "app00005889-meminqui-wlp"
-| summarize total_logs = count(), by: {
+timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),
+by: {
+    k8s.namespace.name,
     k8s.workload.name,
-    k8s.deployment.name,
     status
+},
+filter: {
+    k8s.cluster.name == "arot07"
 }
-| sort total_logs desc
-
-
-
-
-
-fetch logs
-| filter k8s.cluster.name == "arot07"
-| filter k8s.namespace.name == "app00005889-meminqui-wlp"
-| fieldsAdd workload = coalesce(k8s.workload.name, k8s.deployment.name)
-| filter in(workload, {
-    "meminqui-uat1",
-    "meminqui-uat2",
-    "meminqui-uat3",
-    "meminqui-uat4"
-})
-| summarize {
-    total_logs = count(),
-    errors = countIf(status == "ERROR"),
-    warnings = countIf(status == "WARN"),
-    info = countIf(status == "INFO"),
-    none = countIf(status == "NONE"),
-    missing_status = countIf(isNull(status))
-}, by: {workload}
-| sort errors desc
-
-
-
-
-
-
-
-fetch logs
-| filter k8s.cluster.name == "arot07"
-| filter k8s.namespace.name == "app00005889-meminqui-wlp"
-| fieldsAdd workload = coalesce(k8s.workload.name, k8s.deployment.name)
-| filter in(workload, {
-    "meminqui-uat1",
-    "meminqui-uat2",
-    "meminqui-uat3",
-    "meminqui-uat4"
-})
-| makeTimeseries log_count = count(), by: {status}
-
-
+| sort logs desc
 
 
