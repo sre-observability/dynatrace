@@ -1,0 +1,29 @@
+fetch dt.entity.application
+| fields id, entity.name
+| sort entity.name asc
+
+
+
+fetch user.sessions
+| limit 10
+
+
+
+fetch user.events
+| limit 10
+
+
+
+fetch user.events
+| summarize total_events = count(), by: {frontend.name}
+| sort total_events desc
+
+
+
+fetch dt.entity.service
+| fields id, entity.name
+| sort entity.name asc
+
+
+fetch logs
+| limit 10
