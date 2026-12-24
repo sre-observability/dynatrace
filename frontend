@@ -21,3 +21,58 @@ fetch dt.entity.service
 
 
 
+fetch logs
+| filter k8s.cluster.name == "arot07"
+| filter k8s.namespace.name == "app00005889-meminqui-wlp"
+| summarize total_logs = count(), by: {
+    k8s.workload.name,
+    k8s.deployment.name,
+    status
+}
+| sort total_logs desc
+
+
+
+
+
+fetch logs
+| filter k8s.cluster.name == "arot07"
+| filter k8s.namespace.name == "app00005889-meminqui-wlp"
+| fieldsAdd workload = coalesce(k8s.workload.name, k8s.deployment.name)
+| filter in(workload, {
+    "meminqui-uat1",
+    "meminqui-uat2",
+    "meminqui-uat3",
+    "meminqui-uat4"
+})
+| summarize {
+    total_logs = count(),
+    errors = countIf(status == "ERROR"),
+    warnings = countIf(status == "WARN"),
+    info = countIf(status == "INFO"),
+    none = countIf(status == "NONE"),
+    missing_status = countIf(isNull(status))
+}, by: {workload}
+| sort errors desc
+
+
+
+
+
+
+
+fetch logs
+| filter k8s.cluster.name == "arot07"
+| filter k8s.namespace.name == "app00005889-meminqui-wlp"
+| fieldsAdd workload = coalesce(k8s.workload.name, k8s.deployment.name)
+| filter in(workload, {
+    "meminqui-uat1",
+    "meminqui-uat2",
+    "meminqui-uat3",
+    "meminqui-uat4"
+})
+| makeTimeseries log_count = count(), by: {status}
+
+
+
+
