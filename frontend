@@ -15,3 +15,18 @@ by: {frontend.name}
 fetch dt.entity.service
 | filter matchesValue(tags, "*APP00005889*")
 | fields id, entity.name, tags
+
+
+
+fetch spans
+| filter in(dt.entity.service, {
+    "SERVICE-91A24CA43C34ABB6",
+    "SERVICE-B745715A7751C6E9"
+})
+| filter request.is_root_span == true
+| summarize {
+    requests = count(),
+    failed_requests = countIf(request.is_failed == true),
+    avg_response_time = avg(duration),
+    p95_response_time = percentile(duration, 95)
+}, by: {dt.entity.service}
