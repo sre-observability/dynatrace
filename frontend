@@ -10,3 +10,8 @@ fetch user.sessions
 
 timeseries actions = sum(dt.frontend.user_action.count),
 by: {frontend.name}
+
+
+fetch dt.entity.service
+| filter matchesValue(tags, "*APP00005889*")
+| fields id, entity.name, tags
