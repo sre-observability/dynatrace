@@ -1,59 +1,23 @@
+fetch spans
+| filter dt.entity.service == "SERVICE-B745715A7751C6E9"
+| filter request.is_root_span == true
+| summarize requests = count(), by: {
+    k8s.cluster.name,
+    k8s.namespace.name,
+    k8s.workload.name,
+    k8s.workload.kind
+}
+| sort requests desc
+
+
+
+
+
 fetch dt.entity.service
-| filter matchesValue(tags, "*APP00005889*")
+| filter id == "SERVICE-B745715A7751C6E9"
 | fields id, entity.name, tags
-
-
-fetch user.events
-| filter frontend.name == "MemInq_User_Interface_-_UAT"
-| summarize {
-    total_events = count(),
-    custom_property_events = countIf(characteristics.has_event_properties == true),
-    login_events = countIf(isNotNull(event_properties.login_outcome)),
-    feature_events = countIf(isNotNull(event_properties.feature_name)),
-    workflow_events = countIf(isNotNull(event_properties.workflow_name)),
-    workflow_outcomes = countIf(isNotNull(event_properties.workflow_outcome))
-}
+| expand tags
 
 
 
 
-fetch user.events
-| filter frontend.name == "MemInq_User_Interface_-_UAT"
-| fieldsMove properties, include: {"event_properties.*"}
-| fieldsAdd property_keys = recordKeys(properties)
-| expand property_name = property_keys
-| summarize records = count(), by: {property_name}
-| sort records desc
-
-
-
-fetch user.events
-| filter frontend.name == "MemInq_User_Interface_-_UAT"
-| summarize {
-    total_events = count(),
-    user_interactions = countIf(characteristics.has_user_interaction == true),
-    named_ui_elements = countIf(isNotNull(ui_element.name)),
-    user_actions = countIf(characteristics.has_user_action == true)
-}
-
-
-
-fetch user.events
-| filter frontend.name == "MemInq_User_Interface_-_UAT"
-| summarize {
-    total_events = count(),
-    exception_events = countIf(characteristics.has_exception == true),
-    frontend_errors = countIf(characteristics.has_error == true)
-}, by: {dt.rum.agent.type}
-
-
-
-
-fetch user.events
-| filter frontend.name == "MemInq_User_Interface_-_UAT"
-| filter characteristics.has_navigation == true
-| filter view.url.path == "/meminq/login.do"
-| summarize {
-    login_page_visits = count(),
-    visiting_sessions = countDistinct(dt.rum.session.id)
-}
