@@ -1,0 +1,723 @@
+{
+  "version": 21,
+  "variables": [
+    {
+      "version": 2,
+      "key": "Application",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "MemInq User Interface - UAT"
+    },
+    {
+      "version": 2,
+      "key": "BackendService",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "NOT_CONFIGURED"
+    }
+  ],
+  "tiles": {
+    "1": {
+      "type": "markdown",
+      "content": "## MemInq | User Experience & Application Observability\n**UAT / Non-production · APMID APP00005889 · APPLICATION-57294ACE66978C6B**\n\nThis dashboard uses Grail RUM. Confirm the selected frontend has data in `user.events` and `user.sessions`. The Application variable is prefilled from RUM Classic; edit only if its Grail frontend name differs. Missing data is not evidence of zero usage or zero errors. Backend and custom outcome tiles are explicitly conditional."
+    },
+    "2": {
+      "type": "markdown",
+      "content": "## Executive summary\nSelected timeframe; recorded RUM telemetry."
+    },
+    "3": {
+      "type": "data",
+      "title": "Recorded sessions",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| summarize sessions = countDistinct(dt.rum.session.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Distinct recorded session IDs, not concurrent sessions."
+    },
+    "4": {
+      "type": "data",
+      "title": "Unique browser instances",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| summarize browser_instances = countDistinct(dt.rum.instance.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Pseudonymous device/browser identity, not necessarily a person."
+    },
+    "5": {
+      "type": "data",
+      "title": "User actions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_action\n| summarize actions = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "6": {
+      "type": "data",
+      "title": "P95 page load time",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings\n| filter isNotNull(performance.load_event_end)\n| summarize p95_load = percentile(performance.load_event_end, 95)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "7": {
+      "type": "data",
+      "title": "Frontend error events",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| summarize errors = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "8": {
+      "type": "data",
+      "title": "Sessions impacted by errors",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| summarize impacted_sessions = countDistinct(dt.rum.session.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "9": {
+      "type": "markdown",
+      "content": "## User adoption & usage\nUser identification requires permitted user tagging; a browser instance is not an authenticated user."
+    },
+    "10": {
+      "type": "data",
+      "title": "Identified users (requires user tagging)",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| filter isNotNull(user.identifier)\n| summarize identified_users = countDistinct(user.identifier)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Aggregated only; requires user.identifier field access and tagging."
+    },
+    "11": {
+      "type": "data",
+      "title": "Average recorded session duration",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| summarize avg_session_duration = avg(duration)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "12": {
+      "type": "data",
+      "title": "Repeat browser instances (selected period)",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| filter isNotNull(dt.rum.instance.id)\n| summarize visits = countDistinct(dt.rum.session.id), by: {dt.rum.instance.id}\n| filter visits > 1\n| summarize repeat_browser_instances = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "13": {
+      "type": "data",
+      "title": "Session activity trend",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| makeTimeseries sessions = countDistinct(dt.rum.session.id)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "14": {
+      "type": "data",
+      "title": "Sessions by browser",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| filter isNotNull(browser.name)\n| summarize sessions = countDistinct(dt.rum.session.id), by: {browser.name}\n| sort sessions desc\n| limit 15",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "15": {
+      "type": "data",
+      "title": "Login outcomes (requires custom property)",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter in(event_properties.login_outcome, {\"success\", \"failure\"})\n| summarize attempts = count(), by: {event_properties.login_outcome}\n| sort attempts desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Proposed event property login_outcome; success/failure on exactly one event per attempted login. No result until implemented."
+    },
+    "16": {
+      "type": "data",
+      "title": "Login success % (requires custom property)",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter in(event_properties.login_outcome, {\"success\", \"failure\"})\n| summarize attempts = count(), successes = countIf(event_properties.login_outcome == \"success\"), by: {frontend.name}\n| fields success_pct = 100.0 * successes / attempts",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Only valid after one outcome event per attempt and completeness validation."
+    },
+    "17": {
+      "type": "markdown",
+      "content": "## Application performance\nPage load uses W3C navigation timings; web vitals use page-level summaries and p75."
+    },
+    "18": {
+      "type": "data",
+      "title": "Page load time – P50 and P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings\n| filter isNotNull(performance.load_event_end)\n| makeTimeseries {p50 = percentile(performance.load_event_end, 50), p95 = percentile(performance.load_event_end, 95)}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "19": {
+      "type": "data",
+      "title": "LCP – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_page_summary\n| filter isNotNull(web_vitals.largest_contentful_paint)\n| makeTimeseries lcp = percentile(web_vitals.largest_contentful_paint, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "20": {
+      "type": "data",
+      "title": "INP – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_page_summary\n| filter isNotNull(web_vitals.interaction_to_next_paint)\n| makeTimeseries inp = percentile(web_vitals.interaction_to_next_paint, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "21": {
+      "type": "data",
+      "title": "CLS – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_page_summary\n| filter isNotNull(web_vitals.cumulative_layout_shift)\n| makeTimeseries cls = percentile(web_vitals.cumulative_layout_shift, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "22": {
+      "type": "data",
+      "title": "Time to first byte – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings and isNotNull(web_vitals.time_to_first_byte)\n| makeTimeseries ttfb = percentile(web_vitals.time_to_first_byte, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "23": {
+      "type": "data",
+      "title": "Slowest pages – P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings\n| filter isNotNull(performance.load_event_end)\n| filter isNotNull(page.name)\n| summarize p95 = percentile(performance.load_event_end, 95), samples = count(), by: {page.name}\n| sort p95 desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "24": {
+      "type": "data",
+      "title": "Slowest user actions – P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_action\n| filter isNotNull(user_action.name)\n| summarize p95 = percentile(duration, 95), actions = count(), by: {user_action.name}\n| sort p95 desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "25": {
+      "type": "data",
+      "title": "Frontend request duration – P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter isNotNull(duration)\n| makeTimeseries p95 = percentile(duration, 95)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "26": {
+      "type": "markdown",
+      "content": "## User activity insights\nMeaningful action and UI element names are important. Named features and workflow success require explicit telemetry."
+    },
+    "27": {
+      "type": "data",
+      "title": "Top accessed pages / views",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_navigation\n| filter isNotNull(view.url.path)\n| summarize visiting_sessions = countDistinct(dt.rum.session.id), by: {view.url.path}\n| sort visiting_sessions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "28": {
+      "type": "data",
+      "title": "Most frequent user actions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_action\n| filter isNotNull(user_action.name)\n| summarize actions = count(), sessions = countDistinct(dt.rum.session.id), by: {user_action.name}\n| sort actions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "29": {
+      "type": "data",
+      "title": "Most used UI elements",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_interaction and in(interaction.name, {\"click\", \"touch\", \"key_press\"})\n| filter isNotNull(ui_element.name)\n| summarize interactions = count(), by: {ui_element.name, ui_element.tag_name}\n| sort interactions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "30": {
+      "type": "data",
+      "title": "Feature usage (requires custom property)",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter isNotNull(event_properties.feature_name)\n| summarize interactions = count(), sessions = countDistinct(dt.rum.session.id), by: {event_properties.feature_name}\n| sort interactions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Proposed feature_name property; emit only on meaningful feature interactions."
+    },
+    "31": {
+      "type": "data",
+      "title": "Workflow completion % (requires custom properties)",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter isNotNull(event_properties.workflow_name) and in(event_properties.workflow_outcome, {\"success\", \"failure\"})\n| summarize recorded_outcomes = count(), successful_completions = countIf(event_properties.workflow_outcome == \"success\"), by: {event_properties.workflow_name}\n| fieldsAdd completion_pct = 100.0 * successful_completions / recorded_outcomes\n| sort recorded_outcomes desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Success share among recorded terminal outcomes, not all initiated workflows. To include abandoned workflows capture abandonment/failure as a terminal outcome."
+    },
+    "32": {
+      "type": "markdown",
+      "content": "## Error monitoring\nHTTP errors refer to requests observed in the browser. Backend exceptions require a confirmed service ID."
+    },
+    "33": {
+      "type": "data",
+      "title": "Frontend error events over time",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| makeTimeseries errors = count()",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "34": {
+      "type": "data",
+      "title": "HTTP 4xx and 5xx trends",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter isNotNull(http.response.status_code)\n| makeTimeseries {client_errors = countIf(http.response.status_code >= 400 and http.response.status_code < 500), server_errors = countIf(http.response.status_code >= 500 and http.response.status_code < 600)}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "35": {
+      "type": "data",
+      "title": "HTTP error rate (%)",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter http.response.status_code >= 100 and http.response.status_code < 600\n| summarize total = count(), failed = countIf(http.response.status_code >= 400), by: {frontend.name}\n| fields http_error_pct = 100.0 * failed / total",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "4xx and 5xx divided by observed HTTP responses with valid HTTP status codes."
+    },
+    "36": {
+      "type": "data",
+      "title": "JavaScript exception events",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_exception and dt.rum.agent.type == \"javascript\"\n| makeTimeseries exceptions = count()",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "37": {
+      "type": "data",
+      "title": "Top frontend errors",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| filter isNotNull(error.name)\n| summarize errors = count(), sessions = countDistinct(dt.rum.session.id), by: {error.name}\n| sort errors desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "38": {
+      "type": "data",
+      "title": "Backend exception types (configure service)",
+      "query": "fetch spans\n| filter $BackendService != \"NOT_CONFIGURED\"\n| filter dt.entity.service == $BackendService\n| filter iAny(span.events[][span_event.name] == \"exception\")\n| expand span.events\n| fieldsFlatten span.events, fields: {exception.type}\n| filter isNotNull(exception.type)\n| summarize captured_exceptions = count(), by: {exception.type}\n| sort captured_exceptions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Set BackendService to the verified SERVICE entity ID. Sampled spans; not extrapolated total exceptions."
+    },
+    "39": {
+      "type": "markdown",
+      "content": "## User support & troubleshooting\nPrioritize issues by impacted sessions. No individual user identifiers are exposed."
+    },
+    "40": {
+      "type": "data",
+      "title": "Error-impacted sessions by browser",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| filter isNotNull(browser.name)\n| summarize impacted_sessions = countDistinct(dt.rum.session.id), by: {browser.name}\n| sort impacted_sessions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "41": {
+      "type": "data",
+      "title": "Pages with most impacted sessions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| filter isNotNull(page.name)\n| summarize impacted_sessions = countDistinct(dt.rum.session.id), errors = count(), by: {page.name}\n| sort impacted_sessions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "42": {
+      "type": "data",
+      "title": "Failing request paths",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter http.response.status_code >= 400 and http.response.status_code < 600\n| filter isNotNull(url.path)\n| summarize failures = count(), by: {url.path, http.response.status_code}\n| sort failures desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "43": {
+      "type": "data",
+      "title": "Active problems directly affecting MemInq UAT",
+      "query": "fetch dt.davis.problems\n| filter event.status == \"ACTIVE\"\n| expand entity.id = affected_entity_ids\n| filter entity.id == \"APPLICATION-57294ACE66978C6B\"\n| summarize active_problems = countDistinct(event.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Direct Classic application entity match; downstream service problems need separate confirmed service mapping."
+    },
+    "44": {
+      "type": "data",
+      "title": "Backend failed request spans (configure service)",
+      "query": "fetch spans\n| filter $BackendService != \"NOT_CONFIGURED\"\n| filter dt.entity.service == $BackendService\n| filter request.is_root_span == true and request.is_failed == true\n| makeTimeseries captured_failed_requests = count()",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Captured spans only; configure BackendService. Sampling may affect counts."
+    },
+    "45": {
+      "type": "markdown",
+      "content": "## Reporting & analytics\nChange global timeframe to 30 days for monthly reporting or 90 days for longer trends. Retention and ingest coverage apply."
+    },
+    "46": {
+      "type": "data",
+      "title": "Daily recorded sessions",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| makeTimeseries sessions = countDistinct(dt.rum.session.id), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "47": {
+      "type": "data",
+      "title": "Weekly recorded sessions",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| makeTimeseries sessions = countDistinct(dt.rum.session.id), interval: 7d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "48": {
+      "type": "data",
+      "title": "Daily unique browser instances",
+      "query": "fetch user.sessions\n| filter in(frontend.name, $Application)\n| makeTimeseries browser_instances = countDistinct(dt.rum.instance.id), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "49": {
+      "type": "data",
+      "title": "Daily user actions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_action\n| makeTimeseries actions = count(), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "50": {
+      "type": "data",
+      "title": "Daily error-impacted sessions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| makeTimeseries impacted_sessions = countDistinct(dt.rum.session.id), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {}
+    },
+    "51": {
+      "type": "markdown",
+      "content": "## Validation and next steps\n**Grail data:** Run `fetch user.events | summarize events = count(), by: {frontend.name}` and the equivalent `user.sessions` query. If MemInq is absent, confirm latest RUM ingestion and access. The confirmed Classic entity does not guarantee Grail RUM data.\n\n**Instrumentation:** Confirm user identification and agreed login, feature and workflow property names. The supplied custom property names are proposals, not confirmed tenant fields. Set BackendService to the verified associated SERVICE ID before using backend tiles. Apdex, business SLAs and frustration thresholds require agreed definitions; no fabricated scores are displayed."
+    }
+  },
+  "layouts": {
+    "1": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 4
+    },
+    "2": {
+      "x": 0,
+      "y": 4,
+      "w": 24,
+      "h": 2
+    },
+    "3": {
+      "x": 0,
+      "y": 6,
+      "w": 8,
+      "h": 3
+    },
+    "4": {
+      "x": 8,
+      "y": 6,
+      "w": 8,
+      "h": 3
+    },
+    "5": {
+      "x": 16,
+      "y": 6,
+      "w": 8,
+      "h": 3
+    },
+    "6": {
+      "x": 0,
+      "y": 9,
+      "w": 8,
+      "h": 3
+    },
+    "7": {
+      "x": 8,
+      "y": 9,
+      "w": 8,
+      "h": 3
+    },
+    "8": {
+      "x": 16,
+      "y": 9,
+      "w": 8,
+      "h": 3
+    },
+    "9": {
+      "x": 0,
+      "y": 12,
+      "w": 24,
+      "h": 2
+    },
+    "10": {
+      "x": 0,
+      "y": 14,
+      "w": 8,
+      "h": 3
+    },
+    "11": {
+      "x": 8,
+      "y": 14,
+      "w": 8,
+      "h": 3
+    },
+    "12": {
+      "x": 16,
+      "y": 14,
+      "w": 8,
+      "h": 3
+    },
+    "13": {
+      "x": 0,
+      "y": 17,
+      "w": 12,
+      "h": 7
+    },
+    "14": {
+      "x": 12,
+      "y": 17,
+      "w": 12,
+      "h": 7
+    },
+    "15": {
+      "x": 0,
+      "y": 24,
+      "w": 12,
+      "h": 7
+    },
+    "16": {
+      "x": 12,
+      "y": 24,
+      "w": 12,
+      "h": 7
+    },
+    "17": {
+      "x": 0,
+      "y": 31,
+      "w": 24,
+      "h": 2
+    },
+    "18": {
+      "x": 0,
+      "y": 33,
+      "w": 12,
+      "h": 7
+    },
+    "19": {
+      "x": 12,
+      "y": 33,
+      "w": 12,
+      "h": 7
+    },
+    "20": {
+      "x": 0,
+      "y": 40,
+      "w": 12,
+      "h": 7
+    },
+    "21": {
+      "x": 12,
+      "y": 40,
+      "w": 12,
+      "h": 7
+    },
+    "22": {
+      "x": 0,
+      "y": 47,
+      "w": 12,
+      "h": 7
+    },
+    "23": {
+      "x": 12,
+      "y": 47,
+      "w": 12,
+      "h": 7
+    },
+    "24": {
+      "x": 0,
+      "y": 54,
+      "w": 12,
+      "h": 7
+    },
+    "25": {
+      "x": 12,
+      "y": 54,
+      "w": 12,
+      "h": 7
+    },
+    "26": {
+      "x": 0,
+      "y": 61,
+      "w": 24,
+      "h": 2
+    },
+    "27": {
+      "x": 0,
+      "y": 63,
+      "w": 12,
+      "h": 7
+    },
+    "28": {
+      "x": 12,
+      "y": 63,
+      "w": 12,
+      "h": 7
+    },
+    "29": {
+      "x": 0,
+      "y": 70,
+      "w": 12,
+      "h": 7
+    },
+    "30": {
+      "x": 12,
+      "y": 70,
+      "w": 12,
+      "h": 7
+    },
+    "31": {
+      "x": 0,
+      "y": 77,
+      "w": 24,
+      "h": 7
+    },
+    "32": {
+      "x": 0,
+      "y": 84,
+      "w": 24,
+      "h": 2
+    },
+    "33": {
+      "x": 0,
+      "y": 86,
+      "w": 12,
+      "h": 7
+    },
+    "34": {
+      "x": 12,
+      "y": 86,
+      "w": 12,
+      "h": 7
+    },
+    "35": {
+      "x": 0,
+      "y": 93,
+      "w": 12,
+      "h": 4
+    },
+    "36": {
+      "x": 12,
+      "y": 93,
+      "w": 12,
+      "h": 4
+    },
+    "37": {
+      "x": 0,
+      "y": 97,
+      "w": 12,
+      "h": 7
+    },
+    "38": {
+      "x": 12,
+      "y": 97,
+      "w": 12,
+      "h": 7
+    },
+    "39": {
+      "x": 0,
+      "y": 104,
+      "w": 24,
+      "h": 2
+    },
+    "40": {
+      "x": 0,
+      "y": 106,
+      "w": 12,
+      "h": 7
+    },
+    "41": {
+      "x": 12,
+      "y": 106,
+      "w": 12,
+      "h": 7
+    },
+    "42": {
+      "x": 0,
+      "y": 113,
+      "w": 12,
+      "h": 7
+    },
+    "43": {
+      "x": 12,
+      "y": 113,
+      "w": 12,
+      "h": 7
+    },
+    "44": {
+      "x": 0,
+      "y": 120,
+      "w": 24,
+      "h": 7
+    },
+    "45": {
+      "x": 0,
+      "y": 127,
+      "w": 24,
+      "h": 2
+    },
+    "46": {
+      "x": 0,
+      "y": 129,
+      "w": 12,
+      "h": 7
+    },
+    "47": {
+      "x": 12,
+      "y": 129,
+      "w": 12,
+      "h": 7
+    },
+    "48": {
+      "x": 0,
+      "y": 136,
+      "w": 12,
+      "h": 7
+    },
+    "49": {
+      "x": 12,
+      "y": 136,
+      "w": 12,
+      "h": 7
+    },
+    "50": {
+      "x": 0,
+      "y": 143,
+      "w": 24,
+      "h": 7
+    },
+    "51": {
+      "x": 0,
+      "y": 150,
+      "w": 24,
+      "h": 5
+    }
+  },
+  "settings": {
+    "defaultTimeframe": {
+      "value": {
+        "from": "now()-7d",
+        "to": "now()"
+      },
+      "enabled": true
+    }
+  }
+}
