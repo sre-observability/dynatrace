@@ -1,0 +1,35 @@
+
+timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),
+by: {
+    k8s.workload.name,
+    k8s.pod.name,
+    status
+},
+filter: {
+    k8s.cluster.name == "arot07"
+    and k8s.namespace.name == "app00005889-meminqui-wlp"
+}
+| sort logs desc
+
+
+
+fetch logs, scanLimitGBytes: 10
+| filter k8s.cluster.name == "arot07"
+| filter k8s.namespace.name == "app00005889-meminqui-wlp"
+| summarize log_count = count(), by: {
+    k8s.pod.name,
+    k8s.workload.name,
+    log.source,
+    status,
+    loglevel
+}
+| sort log_count desc
+
+
+
+timeseries logs = sum(dt.log.status_per_entity_count),
+by: {status},
+filter: {
+    k8s.cluster.name == "arot07"
+    and k8s.namespace.name == "app00005889-meminqui-wlp"
+}
