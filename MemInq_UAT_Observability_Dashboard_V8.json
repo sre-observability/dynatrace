@@ -1,0 +1,968 @@
+{
+  "version": 21,
+  "variables": [
+    {
+      "version": 2,
+      "key": "Application",
+      "type": "text",
+      "visible": true,
+      "editable": true,
+      "defaultValue": "MemInq_User_Interface_-_UAT"
+    },
+    {
+      "version": 2,
+      "key": "BackendService",
+      "type": "csv",
+      "visible": true,
+      "editable": true,
+      "input": "SERVICE-B745715A7751C6E9,SERVICE-91A24CA43C34ABB6",
+      "multiple": true,
+      "defaultValue": [
+        "SERVICE-B745715A7751C6E9"
+      ]
+    }
+  ],
+  "tiles": {
+    "1": {
+      "type": "markdown",
+      "content": "## MemInq | User Experience & Application Observability\n**UAT / Non-production · APMID APP00005889 · 30-day default**\n\nGrail frontend: MemInq_User_Interface_-_UAT. Frontend activity, login-page navigation, UI interactions and backend metrics are confirmed by Notebook results. BackendService defaults to the UAT-tagged meminq service; the other service is a candidate. User tagging is not configured. Login success and workflow completion require business-outcome instrumentation."
+    },
+    "2": {
+      "type": "markdown",
+      "content": "## Executive summary\nSelected timeframe; recorded RUM telemetry."
+    },
+    "3": {
+      "type": "data",
+      "title": "Recorded sessions",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| summarize sessions = countDistinct(dt.rum.session.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts distinct recorded sessions that visited MemInq, including sessions spanning multiple frontends. Use this to measure application usage and compare traffic over time. A session is not necessarily one person; the same browser can create multiple sessions."
+    },
+    "4": {
+      "type": "data",
+      "title": "Unique browser instances",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| summarize browser_instances = countDistinct(dt.rum.instance.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts distinct pseudonymous browser instance IDs observed in sessions visiting MemInq. Use this as a reach or adoption indicator. Multiple people can share a browser, and a person can use multiple browsers or devices; this is not an authenticated user count."
+    },
+    "5": {
+      "type": "data",
+      "title": "User actions",
+      "query": "timeseries actions = sum(dt.frontend.user_action.count), by: {frontend.name}\n| filter frontend.name == $Application\n| fields actions = arraySum(actions)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Adds the frontend user-action metric across the selected period for MemInq. It measures recorded actions, not sessions or unique users. Higher counts can indicate increased application activity; compare with session volume to understand changes in usage."
+    },
+    "6": {
+      "type": "data",
+      "title": "P95 page load time",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings\n| filter isNotNull(performance.load_event_end)\n| summarize p95_load = percentile(performance.load_event_end, 95)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "P95 of captured page load durations (navigation start to load-event end). About 95% of measured loads finish at or below this value; the slowest 5% are above it. A rising P95 can indicate degraded experience for slower users. Check page sample coverage before drawing conclusions."
+    },
+    "7": {
+      "type": "data",
+      "title": "Frontend error events",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| summarize errors = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts RUM events flagged as errors for the selected frontend and timeframe, including captured resource or application errors. A rise warrants checking error names and affected requests. Multiple errors may occur in the same session; this is not a count of failed business transactions."
+    },
+    "8": {
+      "type": "data",
+      "title": "Sessions impacted by errors",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| summarize impacted_sessions = countDistinct(dt.rum.session.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts distinct RUM session IDs with at least one captured frontend error. Use this to estimate the breadth of observed user impact, rather than the number of errors. Repeated errors in one session count once; sessions are not necessarily distinct people."
+    },
+    "9": {
+      "type": "markdown",
+      "content": "## User adoption & usage\nBrowser instances and sessions represent recorded usage, not authenticated unique users. Login-page visits measure navigation, not authentication success."
+    },
+    "11": {
+      "type": "data",
+      "title": "Average recorded session duration",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| summarize avg_session_duration = avg(duration)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Average duration of recorded sessions that visited MemInq, including multi-frontend sessions. Use it to understand session engagement; long duration may reflect work, idle time or difficulty. It is not the time spent exclusively on MemInq and does not prove satisfaction."
+    },
+    "12": {
+      "type": "data",
+      "title": "Repeat browser instances (selected period)",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| filter isNotNull(dt.rum.instance.id)\n| summarize visits = countDistinct(dt.rum.session.id), by: {dt.rum.instance.id}\n| filter visits > 1\n| summarize repeat_browser_instances = count()",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts browser instance IDs associated with more than one distinct recorded session in the selected period. It indicates repeat use of the same tracked browser, not authenticated returning users or a retention percentage. Compare with unique browser instances to understand recurring usage."
+    },
+    "13": {
+      "type": "data",
+      "title": "Session activity trend",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| makeTimeseries sessions = countDistinct(dt.rum.session.id)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows distinct recorded MemInq session IDs per time interval. Use peaks and dips to understand usage patterns, test windows and changes in traffic. A session spanning different intervals may appear in multiple bins, so adding interval counts may not equal the period's distinct total."
+    },
+    "14": {
+      "type": "data",
+      "title": "Sessions by browser",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| filter isNotNull(browser.name)\n| summarize sessions = countDistinct(dt.rum.session.id), by: {browser.name}\n| sort sessions desc\n| limit 15",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 browser names by distinct recorded sessions visiting MemInq. Helps identify the browsers most relevant for compatibility testing and support. Browser groups exclude unknown names; this is a session distribution, not an authenticated user distribution."
+    },
+    "15": {
+      "type": "data",
+      "title": "Login page usage – visits and visiting sessions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_navigation == true\n| filter view.url.path == \"/meminq/login.do\"\n| summarize {\n    login_page_visits = count(),\n    visiting_sessions = countDistinct(dt.rum.session.id)\n}",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts captured navigations to /meminq/login.do and distinct sessions visiting that path. A session may navigate there more than once. Useful for monitoring login-page usage; these figures are not login attempts, successful logins or an authentication success rate."
+    },
+    "17": {
+      "type": "markdown",
+      "content": "## Application performance\nPage load uses W3C navigation timings; web vitals use page-level summaries and p75."
+    },
+    "18": {
+      "type": "data",
+      "title": "Page load time – P50 and P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings\n| filter isNotNull(performance.load_event_end)\n| makeTimeseries {p50 = percentile(performance.load_event_end, 50), p95 = percentile(performance.load_event_end, 95)}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Tracks the median (P50) and P95 of captured page-load duration per interval. P50 represents typical measured experience; P95 highlights the slower tail. If P95 rises while P50 is stable, investigate slow outliers. Missing timing samples are not zero-duration loads."
+    },
+    "19": {
+      "type": "data",
+      "title": "LCP – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_page_summary\n| filter isNotNull(web_vitals.largest_contentful_paint)\n| makeTimeseries lcp = percentile(web_vitals.largest_contentful_paint, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "P75 Largest Contentful Paint from recorded page summaries: time until the largest visible content element is rendered. Around 75% of measured values are at or below this value. Lower is better; sustained increases can indicate slower content rendering or delivery."
+    },
+    "20": {
+      "type": "data",
+      "title": "INP – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_page_summary\n| filter isNotNull(web_vitals.interaction_to_next_paint)\n| makeTimeseries inp = percentile(web_vitals.interaction_to_next_paint, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "P75 Interaction to Next Paint from page summaries measures observed responsiveness to user interactions. Around 75% of recorded values are at or below this value. Lower is better; increases suggest delayed visual response. Pages without eligible interactions may have no INP sample."
+    },
+    "21": {
+      "type": "data",
+      "title": "CLS – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_page_summary\n| filter isNotNull(web_vitals.cumulative_layout_shift)\n| makeTimeseries cls = percentile(web_vitals.cumulative_layout_shift, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "P75 Cumulative Layout Shift from page summaries measures unexpected visual movement of page content. CLS is a unitless score, not time. Lower is better; increases can signal unstable layouts or late-loading elements. Investigate pages with poor visual stability."
+    },
+    "22": {
+      "type": "data",
+      "title": "Time to first byte – P75",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings and isNotNull(web_vitals.time_to_first_byte)\n| makeTimeseries ttfb = percentile(web_vitals.time_to_first_byte, 75)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "P75 Time to First Byte from captured navigation events measures time until the browser receives the first response byte. Around 75% of eligible values are at or below this value. Higher values can reflect network or server delays; compare backend response time before attributing the cause."
+    },
+    "23": {
+      "type": "data",
+      "title": "Slowest pages – P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_w3c_navigation_timings\n| filter isNotNull(performance.load_event_end)\n| filter isNotNull(page.name)\n| summarize p95 = percentile(performance.load_event_end, 95), samples = count(), by: {page.name}\n| sort p95 desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks the 15 highest P95 page-load durations by recorded page name, with sample counts. Prioritize pages combining slow loads and meaningful traffic. P95 reflects the slower tail; pages with few observations may have unstable percentile estimates."
+    },
+    "24": {
+      "type": "data",
+      "title": "Slowest user actions – P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_action\n| filter isNotNull(user_action.name)\n| summarize p95 = percentile(duration, 95), actions = count(), by: {user_action.name}\n| sort p95 desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 named user actions by P95 recorded event duration, alongside action counts. Use this to investigate slow interactions or tasks. Consider volume and whether actions include different steps; a small number of samples can distort tail latency."
+    },
+    "25": {
+      "type": "data",
+      "title": "Frontend request duration – P95",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter isNotNull(duration)\n| makeTimeseries p95 = percentile(duration, 95)",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "P95 duration of captured frontend request events per interval. It shows the slower end of browser-observed request latency, not backend execution time alone. Investigate spikes alongside request paths, frontend errors and backend service metrics."
+    },
+    "26": {
+      "type": "markdown",
+      "content": "## User activity insights\nRecorded UI interactions, named-element event counts, user actions and screen navigation. Screen visits are a proxy for feature utilization; workflow completion is not instrumented."
+    },
+    "27": {
+      "type": "data",
+      "title": "Top accessed pages / views",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_navigation\n| filter isNotNull(view.url.path)\n| summarize visiting_sessions = countDistinct(dt.rum.session.id), by: {view.url.path}\n| sort visiting_sessions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 observed navigation paths by distinct sessions visiting them. Shows which pages or views are used by the most recorded sessions. One session can visit several paths; counts are not additive and do not represent distinct authenticated users or business feature outcomes."
+    },
+    "28": {
+      "type": "data",
+      "title": "Most frequent user actions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_user_action\n| filter isNotNull(user_action.name)\n| summarize actions = count(), sessions = countDistinct(dt.rum.session.id), by: {user_action.name}\n| sort actions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 named user actions by recorded event count and shows distinct associated sessions. Helps identify commonly performed interactions for testing and optimization. Action counts may repeat within a session; this is not workflow success or unique user count."
+    },
+    "29": {
+      "type": "data",
+      "title": "Recorded UI activity – event counts",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| summarize {\n    total_events = count(),\n    user_interactions = countIf(characteristics.has_user_interaction == true),\n    named_ui_elements = countIf(isNotNull(ui_element.name)),\n    user_actions = countIf(characteristics.has_user_action == true)\n}",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts all frontend events, user interaction events, events with a named UI element, and user-action events. These categories can overlap; do not add them together. Named UI elements counts events with a name, not distinct elements or necessarily interactions. Helps assess instrumentation and activity."
+    },
+    "30": {
+      "type": "data",
+      "title": "Screen utilization – navigation proxy",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_navigation and isNotNull(view.url.path)\n| summarize navigations = count(), sessions = countDistinct(dt.rum.session.id), by: {Screen = view.url.path}\n| sort navigations desc\n| limit 20",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 20 navigation paths by recorded navigation count, with distinct visiting sessions. Use as a screen-usage proxy to prioritize frequently accessed areas. It does not measure actual feature use, successful tasks or completed workflows; custom feature telemetry is needed for that."
+    },
+    "32": {
+      "type": "markdown",
+      "content": "## Error monitoring\nHTTP errors are requests observed in the browser, not necessarily failed business transactions. Backend exception detail is bounded to the latest two hours."
+    },
+    "33": {
+      "type": "data",
+      "title": "Frontend error events over time",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| makeTimeseries errors = count()",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts captured frontend error events per time interval. A spike can indicate a change in resource, application or request behavior. Compare with session and request volume, error names and release timing; many errors in one session can inflate the event count."
+    },
+    "34": {
+      "type": "data",
+      "title": "HTTP 4xx and 5xx trends",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter isNotNull(http.response.status_code)\n| makeTimeseries {client_errors = countIf(http.response.status_code >= 400 and http.response.status_code < 500), server_errors = countIf(http.response.status_code >= 500 and http.response.status_code < 600)}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Tracks browser-observed HTTP 4xx and 5xx response counts per interval. 4xx are client-class responses; 5xx are server-class responses. Counts help detect error spikes and compare types, but depend on traffic and may include static resources rather than failed business transactions."
+    },
+    "35": {
+      "type": "data",
+      "title": "HTTP error rate (%)",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter http.response.status_code >= 100 and http.response.status_code < 600\n| summarize total = count(), failed = countIf(http.response.status_code >= 400), by: {frontend.name}\n| fields http_error_pct = 100.0 * failed / total",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Percentage of captured HTTP responses with status 400–599 among responses with valid status 100–599. Includes all observed resource requests, such as favicon. Higher rates warrant checking failing paths and status codes; this is not a login or business-transaction failure rate."
+    },
+    "36": {
+      "type": "data",
+      "title": "Captured JavaScript exceptions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| summarize event_count = count(), exception_count = countIf(characteristics.has_exception == true and dt.rum.agent.type == \"javascript\")\n| fields captured_exceptions = if(event_count > 0, toString(exception_count), else: \"No RUM events\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts captured RUM events marked as exceptions with JavaScript agent type. Helps identify browser-side exception activity. Zero means no matching exception events in available telemetry, not proof that JavaScript is error-free. If there are no RUM events, the tile reports that explicitly."
+    },
+    "37": {
+      "type": "data",
+      "title": "Top frontend errors",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| filter isNotNull(error.name)\n| summarize errors = count(), sessions = countDistinct(dt.rum.session.id), by: {error.name}\n| sort errors desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 captured frontend error names by event count and shows distinct impacted sessions. Prioritize frequent errors with broader session impact. A session can appear under several errors, and errors without a name are excluded from this table."
+    },
+    "38": {
+      "type": "data",
+      "title": "Backend exception types – latest 2h",
+      "query": "fetch spans, from: -2h, to: now()\n| filter in(dt.entity.service, array($BackendService))\n| filter iAny(span.events[][span_event.name] == \"exception\")\n| expand span.events\n| fieldsFlatten span.events, fields: {exception.type}\n| filter isNotNull(exception.type)\n| summarize captured_exceptions = count(), exception_types = collectDistinct(exception.type, maxLength: 20)\n| fieldsAdd status = if(captured_exceptions > 0, \"Captured typed exceptions\", else: \"No matching typed exception events\")\n| fields status, captured_exceptions, exception_types",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts captured typed exception events and lists up to 20 distinct types from the selected backend services over the latest 2h, independent of dashboard timeframe. Helps troubleshoot recent failures. Sampling, ingestion and permissions limit coverage; no matches is not proof of no exceptions."
+    },
+    "39": {
+      "type": "markdown",
+      "content": "## User support & troubleshooting\nPrioritize issues by impacted sessions. No individual user identifiers are exposed."
+    },
+    "40": {
+      "type": "data",
+      "title": "Error-impacted sessions by browser",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| filter isNotNull(browser.name)\n| summarize impacted_sessions = countDistinct(dt.rum.session.id), by: {browser.name}\n| sort impacted_sessions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 browser names by distinct sessions with captured frontend errors. Identifies browser groups with the greatest observed impact for troubleshooting. High counts may reflect high browser usage; compare against sessions by browser before inferring a browser-specific error rate."
+    },
+    "41": {
+      "type": "data",
+      "title": "Pages with most impacted sessions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| filter isNotNull(page.name)\n| summarize impacted_sessions = countDistinct(dt.rum.session.id), errors = count(), by: {page.name}\n| sort impacted_sessions desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 recorded page names by distinct error-impacted sessions and error events. Use both columns to prioritize page issues with broad impact or repeated errors. Sessions can appear under multiple pages; this is not an error-rate ranking."
+    },
+    "42": {
+      "type": "data",
+      "title": "Failing request paths",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter http.response.status_code >= 400 and http.response.status_code < 600\n| filter isNotNull(url.path)\n| summarize failures = count(), by: {url.path, http.response.status_code}\n| sort failures desc\n| limit 15",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks up to 15 browser-observed request paths and HTTP status combinations with 4xx/5xx responses. Helps isolate frequently failing endpoints or static resources. Counts are captured failed responses, not distinct users, and do not prove a business operation failed."
+    },
+    "43": {
+      "type": "data",
+      "title": "Active problems directly affecting MemInq UAT",
+      "query": "fetch dt.davis.problems\n| filter event.status == \"ACTIVE\"\n| expand entity.id = affected_entity_ids\n| filter entity.id == \"APPLICATION-57294ACE66978C6B\"\n| summarize active_problems = countDistinct(event.id)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts distinct active Dynatrace problems directly matching the MemInq UAT Classic application entity ID in the queried timeframe. Use for current incident awareness. It does not include every downstream dependency or service problem; zero is not proof of end-to-end health."
+    },
+    "44": {
+      "type": "data",
+      "title": "Backend KPI summary by service",
+      "query": "timeseries {\n    requests = sum(dt.service.request.count, scalar: true),\n    failed_requests = sum(dt.service.request.failure_count, scalar: true),\n    avg_response = avg(dt.service.request.response_time, scalar: true),\n    p95_response = percentile(dt.service.request.response_time, 95, scalar: true)\n}, by: {dt.smartscape.service}, union: true\n| fieldsAdd service_ids = toSmartscapeId(array($BackendService)[])\n| filter in(dt.smartscape.service, service_ids)\n| fieldsRemove service_ids\n| fieldsAdd failure_rate_pct = if(requests > 0, 100.0 * failed_requests / requests)\n| fields dt.smartscape.service, requests, failed_requests, failure_rate_pct, avg_response, p95_response\n| sort requests desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows per selected service: requests, failed requests, failure rate (failures / requests × 100), period-wide mean and P95 response time. Compare service load, reliability and latency to locate bottlenecks. Metrics are not frontend HTTP errors; null values mean missing data, not zero."
+    },
+    "45": {
+      "type": "markdown",
+      "content": "## Reporting & analytics\nChange global timeframe to 30 days for monthly reporting or 90 days for longer trends. Retention and ingest coverage apply."
+    },
+    "46": {
+      "type": "data",
+      "title": "Daily recorded sessions",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| makeTimeseries sessions = countDistinct(dt.rum.session.id), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Tracks distinct recorded MemInq sessions in one-day buckets. Use for daily usage and test-cycle trends and to identify unexpected drops. A session represents recorded usage, not an authenticated person; daily distinct figures need not sum to period-wide distinct sessions."
+    },
+    "47": {
+      "type": "data",
+      "title": "Weekly recorded sessions",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| makeTimeseries sessions = countDistinct(dt.rum.session.id), interval: 7d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Tracks distinct recorded MemInq sessions in seven-day buckets. Helps compare weekly activity and adoption trends while smoothing daily variation. Buckets follow query interval boundaries and may include partial weeks; sessions are not distinct authenticated users."
+    },
+    "48": {
+      "type": "data",
+      "title": "Daily unique browser instances",
+      "query": "fetch user.sessions\n| filter in($Application, frontend.name)\n| makeTimeseries browser_instances = countDistinct(dt.rum.instance.id), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts distinct recorded browser instance IDs per day for sessions visiting MemInq. Use to monitor daily reach and changes in browser-based activity. Pseudonymous browser instances are not people, and the same instance may recur across days."
+    },
+    "49": {
+      "type": "data",
+      "title": "Daily user actions",
+      "query": "timeseries actions = sum(dt.frontend.user_action.count), by: {frontend.name}, interval: 1d\n| filter frontend.name == $Application",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows daily sums of the recorded frontend user-action metric for MemInq. Useful for observing activity changes after deployments, test cycles or usage shifts. It measures actions rather than unique sessions or authenticated users; gaps may indicate missing metric data."
+    },
+    "50": {
+      "type": "data",
+      "title": "Daily error-impacted sessions",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_error\n| makeTimeseries impacted_sessions = countDistinct(dt.rum.session.id), interval: 1d",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows distinct recorded session IDs with frontend errors in each day. Helps identify changes in daily observed user impact. Multiple errors within a daily session count once; compare with daily sessions to assess the relative impact, not as a total error count."
+    },
+    "51": {
+      "type": "markdown",
+      "content": "## Validation and instrumentation backlog\n**User identification:** user tagging is not configured. Browser instances and recorded sessions are not authenticated users. Enable approved user identification and appropriate field permissions before adding authenticated user counts.\n\n**Business outcomes:** Notebook tests found no accessible event-property names over 30 days and no matching custom property events in the two-hour coverage test. Define and capture login_outcome, feature_name, workflow_name and workflow_outcome (proposed names), with one terminal outcome per operation and explicit handling of abandoned starts. Login-page navigation and screen usage are not success or completion rates.\n\n**Backend:** both meminq service IDs returned request spans and service metrics. Only SERVICE-B745715A7751C6E9 is explicitly UAT-tagged in the supplied evidence. Confirm the second service and frontend-to-backend dependency with representative traces before selecting it.\n\n**HTTP:** overall rate includes resource errors. The separate favicon-excluded rate removes the known favicon path and unknown paths from both numerator and denominator; it is not a business-transaction failure rate.\n\n**UI interactions:** recorded interactions and named-element events are available. Validate a grouped element-ranking query in Notebooks before adding an element ranking."
+    },
+    "52": {
+      "type": "data",
+      "title": "HTTP error rate – excluding known favicon path",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| filter isNotNull(url.path) and url.path != \"/favicon.ico\"\n| filter http.response.status_code >= 100 and http.response.status_code < 600\n| summarize total = count(), failed = countIf(http.response.status_code >= 400)\n| fields error_rate = if(total > 0, concat(toString(round(100.0 * failed / total, decimals: 2)), \"%\"), else: \"No eligible responses\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "HTTP 4xx/5xx percentage among observed valid HTTP responses, excluding /favicon.ico and unknown request paths from both numerator and denominator. Compare with the all-resource rate to assess the known favicon effect. It is not a business success or transaction failure metric."
+    },
+    "53": {
+      "type": "data",
+      "title": "Favicon HTTP 503 responses",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| filter characteristics.has_request\n| summarize captured_requests = count(), favicon_503 = countIf(url.path == \"/favicon.ico\" and http.response.status_code == 503)\n| fields favicon_503 = if(captured_requests > 0, toString(favicon_503), else: \"No request telemetry\")",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts captured HTTP 503 responses for /favicon.ico only. Helps isolate the previously observed resource issue without hiding it in overall monitoring. Zero means no matching captured favicon 503s; no request telemetry is shown separately. It does not measure backend transaction failures."
+    },
+    "54": {
+      "type": "data",
+      "title": "APMID-tagged candidate services – latest 2h",
+      "query": "fetch dt.entity.service, from: -2h, to: now()\n| filter matchesValue(tags, \"*APP00005889*\")\n| fields id, entity.name, tags",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Lists candidate service IDs, names and tags containing APMID APP00005889 over the latest 2h. Helps discover service mappings for investigation. Only explicitly verified UAT services should be selected; a matching tag alone does not establish environment or frontend dependency."
+    },
+    "55": {
+      "type": "data",
+      "title": "Business outcome instrumentation – coverage",
+      "query": "fetch user.events\n| filter frontend.name == $Application\n| summarize {\n    total_events = count(),\n    custom_property_events = countIf(characteristics.has_event_properties == true),\n    login_events = countIf(isNotNull(event_properties.login_outcome)),\n    feature_events = countIf(isNotNull(event_properties.feature_name)),\n    workflow_events = countIf(isNotNull(event_properties.workflow_name)),\n    workflow_outcomes = countIf(isNotNull(event_properties.workflow_outcome))\n}",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Counts total RUM events and events containing custom properties, login outcome, feature name, workflow name and workflow outcome. Assesses business-KPI instrumentation readiness. Missing or zero property counts indicate unavailable matching telemetry, not zero logins, features or completed workflows."
+    },
+    "56": {
+      "type": "markdown",
+      "content": "## Backend service health & performance\nUses Grail service metrics for the selected service IDs and dashboard timeframe. The default service is UAT-tagged; the other is a candidate. Missing metric intervals are not zero. Service-level failure rates are not frontend HTTP error rates."
+    },
+    "57": {
+      "type": "data",
+      "title": "Backend request volume trend",
+      "query": "timeseries requests = sum(dt.service.request.count), by: {dt.smartscape.service}\n| fieldsAdd service_ids = toSmartscapeId(array($BackendService)[])\n| filter in(dt.smartscape.service, service_ids)\n| fieldsRemove service_ids",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows metric-reported request counts per interval for each selected backend service. Use to understand backend workload and identify unusual traffic changes. One business transaction can trigger multiple service calls; missing metric intervals are not zero requests."
+    },
+    "58": {
+      "type": "data",
+      "title": "Backend failed requests trend",
+      "query": "timeseries failed_requests = sum(dt.service.request.failure_count), by: {dt.smartscape.service}\n| fieldsAdd service_ids = toSmartscapeId(array($BackendService)[])\n| filter in(dt.smartscape.service, service_ids)\n| fieldsRemove service_ids",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows service-classified failed request counts per interval, split by selected backend service. Helps identify failure spikes and the affected service. These failures are not limited to HTTP 4xx/5xx; compare with request volume and investigate recent typed exceptions."
+    },
+    "59": {
+      "type": "data",
+      "title": "Backend request failure rate (%)",
+      "query": "timeseries {\n    requests = sum(dt.service.request.count),\n    failures = sum(dt.service.request.failure_count)\n}, by: {dt.smartscape.service}\n| fieldsAdd service_ids = toSmartscapeId(array($BackendService)[])\n| filter in(dt.smartscape.service, service_ids)\n| fieldsRemove service_ids\n| fieldsAdd failure_rate_pct = iCollectArray(if(requests[] > 0, 100.0 * failures[] / requests[]))\n| fieldsRemove requests, failures",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Tracks (service-classified failed requests / total requests) × 100 per interval for selected services. Compare trends to identify reliability degradation independently of traffic volume. No positive request volume or missing metrics leave the rate unavailable; it is not a browser HTTP error rate."
+    },
+    "60": {
+      "type": "data",
+      "title": "Backend response time – average & P95",
+      "query": "timeseries {\n    avg_response = avg(dt.service.request.response_time),\n    p95_response = percentile(dt.service.request.response_time, 95)\n}, by: {dt.smartscape.service}, union: true\n| fieldsAdd service_ids = toSmartscapeId(array($BackendService)[])\n| filter in(dt.smartscape.service, service_ids)\n| fieldsRemove service_ids",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows average and P95 backend response time per service and interval. Mean describes typical aggregate latency; P95 highlights slower requests. Compare spikes with service traffic and failures. Native metric units apply; a missing sample is not zero latency."
+    },
+    "61": {
+      "type": "data",
+      "title": "Backend request volume and failure totals",
+      "query": "timeseries {\n    requests = sum(dt.service.request.count, scalar: true),\n    failures = sum(dt.service.request.failure_count, scalar: true)\n}, by: {dt.smartscape.service}, union: true\n| fieldsAdd service_ids = toSmartscapeId(array($BackendService)[])\n| filter in(dt.smartscape.service, service_ids)\n| fieldsRemove service_ids\n| summarize total_requests = sum(requests), total_failed_requests = sum(failures), services_with_requests = countIf(isNotNull(requests)), services_with_failures = countIf(isNotNull(failures)), selected_services_returned = count()\n| fieldsAdd failure_rate_pct = if(total_requests > 0 and services_with_requests == services_with_failures and services_with_requests == selected_services_returned and selected_services_returned == arraySize(array($BackendService)), 100.0 * total_failed_requests / total_requests)\n| fieldsAdd coverage = if(selected_services_returned == arraySize(array($BackendService)) and services_with_requests == selected_services_returned and services_with_failures == selected_services_returned, \"Request and failure metrics present\", else: \"Partial or missing metrics\")\n| fields coverage, total_requests, total_failed_requests, failure_rate_pct, selected_services_returned",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Combines selected service request and failure totals and shows the failure rate when all selected IDs return both metrics. Coverage flags partial or missing service metrics; gaps may still exist within the period. Summed service calls may represent multiple calls per business transaction."
+    },
+    "62": {
+      "type": "markdown",
+      "content": "## Application logs — MemInq UAT\nCluster `arot07` · namespace `app00005889-meminqui-wlp` · four UAT deployment pod prefixes only. SIT and unrelated pods are excluded.\nCounts come from the validated log metric; `NONE` is a recorded status, not evidence that the application has no errors."
+    },
+    "63": {
+      "type": "data",
+      "title": "Recorded UAT pod logs",
+      "query": "timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),\nfilter: {\n    k8s.cluster.name == \"arot07\"\n    and k8s.namespace.name == \"app00005889-meminqui-wlp\"\n    and (startsWith(k8s.pod.name, \"meminqui-uat1-\") or startsWith(k8s.pod.name, \"meminqui-uat2-\") or startsWith(k8s.pod.name, \"meminqui-uat3-\") or startsWith(k8s.pod.name, \"meminqui-uat4-\"))\n}\n| fields total_logs = logs",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Total recorded log metric count for pods matching the four MemInq UAT deployment prefixes in the verified cluster and namespace. SIT pods are excluded. Use to monitor logging activity; log volume alone does not reveal severity, and missing samples are not zero logs."
+    },
+    "64": {
+      "type": "data",
+      "title": "Logs with NONE status (%)",
+      "query": "timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),\nby: {status},\nfilter: {\n    k8s.cluster.name == \"arot07\"\n    and k8s.namespace.name == \"app00005889-meminqui-wlp\"\n    and (startsWith(k8s.pod.name, \"meminqui-uat1-\") or startsWith(k8s.pod.name, \"meminqui-uat2-\") or startsWith(k8s.pod.name, \"meminqui-uat3-\") or startsWith(k8s.pod.name, \"meminqui-uat4-\"))\n}\n| summarize total_logs = sum(logs), none_logs = sum(if(status == \"NONE\", logs, else: 0))\n| filter total_logs > 0\n| fields none_status_pct = 100.0 * none_logs / total_logs",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Percentage of recorded UAT pod logs whose metric status is NONE, calculated as NONE count / total logs × 100. A high value indicates limited status classification. Raw validation found SEVERE loglevel with NONE status, so NONE does not mean error-free. No positive log total leaves the rate unavailable."
+    },
+    "65": {
+      "type": "data",
+      "title": "Recorded log status counts — ERROR / WARN / INFO / NONE",
+      "query": "timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),\nby: {status},\nfilter: {\n    k8s.cluster.name == \"arot07\"\n    and k8s.namespace.name == \"app00005889-meminqui-wlp\"\n    and (startsWith(k8s.pod.name, \"meminqui-uat1-\") or startsWith(k8s.pod.name, \"meminqui-uat2-\") or startsWith(k8s.pod.name, \"meminqui-uat3-\") or startsWith(k8s.pod.name, \"meminqui-uat4-\"))\n}\n| summarize {\n    total_logs = sum(logs),\n    recorded_error = sum(if(status == \"ERROR\", logs, else: 0)),\n    recorded_warn = sum(if(status == \"WARN\", logs, else: 0)),\n    recorded_info = sum(if(status == \"INFO\", logs, else: 0)),\n    recorded_none = sum(if(status == \"NONE\", logs, else: 0))\n}\n| filter total_logs > 0\n| fieldsAdd other_status = total_logs - recorded_error - recorded_warn - recorded_info - recorded_none",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows total logs and counts by recorded metric status (ERROR, WARN, INFO, NONE and other) for UAT pods only. Use for severity distribution and classification coverage. Zero ERROR/WARN/INFO counts do not prove no errors; the capped raw query found SEVERE loglevel with NONE status."
+    },
+    "66": {
+      "type": "data",
+      "title": "Log volume trend by recorded status",
+      "query": "timeseries logs = sum(dt.log.status_per_entity_count),\nby: {status},\nfilter: {\n    k8s.cluster.name == \"arot07\"\n    and k8s.namespace.name == \"app00005889-meminqui-wlp\"\n    and (startsWith(k8s.pod.name, \"meminqui-uat1-\") or startsWith(k8s.pod.name, \"meminqui-uat2-\") or startsWith(k8s.pod.name, \"meminqui-uat3-\") or startsWith(k8s.pod.name, \"meminqui-uat4-\"))\n}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows log count per time interval and recorded metric status for UAT pods only. Compare peaks against application activity and backend failures. Status NONE is not a health signal; missing time intervals are left blank and are not interpreted as zero log volume."
+    },
+    "67": {
+      "type": "data",
+      "title": "Log volume by UAT deployment (pod prefix)",
+      "query": "timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),\nby: {k8s.pod.name},\nfilter: {\n    k8s.cluster.name == \"arot07\"\n    and k8s.namespace.name == \"app00005889-meminqui-wlp\"\n    and (startsWith(k8s.pod.name, \"meminqui-uat1-\") or startsWith(k8s.pod.name, \"meminqui-uat2-\") or startsWith(k8s.pod.name, \"meminqui-uat3-\") or startsWith(k8s.pod.name, \"meminqui-uat4-\"))\n}\n| fieldsAdd workload = if(startsWith(k8s.pod.name, \"meminqui-uat1-\"), \"meminqui-uat1\", else: if(startsWith(k8s.pod.name, \"meminqui-uat2-\"), \"meminqui-uat2\", else: if(startsWith(k8s.pod.name, \"meminqui-uat3-\"), \"meminqui-uat3\", else: \"meminqui-uat4\")))\n| summarize logs = sum(logs), by: {workload}\n| sort logs desc",
+      "visualization": "categoricalBarChart",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Ranks log volume by the four UAT deployment names inferred from pod-name prefixes. Helps identify which deployment produces the most logs. Workload metadata is null in the observed log metric; this is derived grouping, not native workload metadata. SIT pods are excluded."
+    },
+    "68": {
+      "type": "data",
+      "title": "Recorded log counts by UAT pod",
+      "query": "timeseries logs = sum(dt.log.status_per_entity_count, scalar: true),\nby: {k8s.pod.name, status},\nfilter: {\n    k8s.cluster.name == \"arot07\"\n    and k8s.namespace.name == \"app00005889-meminqui-wlp\"\n    and (startsWith(k8s.pod.name, \"meminqui-uat1-\") or startsWith(k8s.pod.name, \"meminqui-uat2-\") or startsWith(k8s.pod.name, \"meminqui-uat3-\") or startsWith(k8s.pod.name, \"meminqui-uat4-\"))\n}\n| fields pod = k8s.pod.name, status, logs\n| sort logs desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {},
+      "description": "Shows recorded log counts grouped by individual UAT pod and metric status. Use to locate noisy pods and direct investigation to the relevant container output. Only the four verified UAT prefixes are included; status classification and log completeness remain subject to telemetry coverage."
+    },
+    "69": {
+      "type": "markdown",
+      "content": "**Log severity and troubleshooting**\nOn Dec 28 Notebook validation, the four UAT prefixes had 3,544 logs; the same namespace also contained 18 SIT logs (excluded). All 11 returned pod/status rows were NONE. A scan-capped raw query found three Container Output records with `loglevel=SEVERE` and `status=NONE`; this is a partial sample, not a severity total. Investigate ingestion/processing classification and inspect raw loglevel in Logs or Notebooks over a narrow timeframe. No raw-log scanning tiles are scheduled on this 30-day dashboard."
+    }
+  },
+  "layouts": {
+    "1": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 4
+    },
+    "2": {
+      "x": 0,
+      "y": 4,
+      "w": 24,
+      "h": 2
+    },
+    "3": {
+      "x": 0,
+      "y": 6,
+      "w": 8,
+      "h": 3
+    },
+    "4": {
+      "x": 8,
+      "y": 6,
+      "w": 8,
+      "h": 3
+    },
+    "5": {
+      "x": 16,
+      "y": 6,
+      "w": 8,
+      "h": 3
+    },
+    "6": {
+      "x": 0,
+      "y": 9,
+      "w": 8,
+      "h": 3
+    },
+    "7": {
+      "x": 8,
+      "y": 9,
+      "w": 8,
+      "h": 3
+    },
+    "8": {
+      "x": 16,
+      "y": 9,
+      "w": 8,
+      "h": 3
+    },
+    "9": {
+      "x": 0,
+      "y": 12,
+      "w": 24,
+      "h": 2
+    },
+    "11": {
+      "x": 0,
+      "y": 14,
+      "w": 12,
+      "h": 3
+    },
+    "12": {
+      "x": 12,
+      "y": 14,
+      "w": 12,
+      "h": 3
+    },
+    "13": {
+      "x": 0,
+      "y": 17,
+      "w": 12,
+      "h": 7
+    },
+    "14": {
+      "x": 12,
+      "y": 17,
+      "w": 12,
+      "h": 7
+    },
+    "15": {
+      "x": 0,
+      "y": 24,
+      "w": 24,
+      "h": 4
+    },
+    "17": {
+      "x": 0,
+      "y": 28,
+      "w": 24,
+      "h": 2
+    },
+    "18": {
+      "x": 0,
+      "y": 30,
+      "w": 12,
+      "h": 7
+    },
+    "19": {
+      "x": 12,
+      "y": 30,
+      "w": 12,
+      "h": 7
+    },
+    "20": {
+      "x": 0,
+      "y": 37,
+      "w": 12,
+      "h": 7
+    },
+    "21": {
+      "x": 12,
+      "y": 37,
+      "w": 12,
+      "h": 7
+    },
+    "22": {
+      "x": 0,
+      "y": 44,
+      "w": 12,
+      "h": 7
+    },
+    "23": {
+      "x": 12,
+      "y": 44,
+      "w": 12,
+      "h": 7
+    },
+    "24": {
+      "x": 0,
+      "y": 51,
+      "w": 12,
+      "h": 7
+    },
+    "25": {
+      "x": 12,
+      "y": 51,
+      "w": 12,
+      "h": 7
+    },
+    "26": {
+      "x": 0,
+      "y": 58,
+      "w": 24,
+      "h": 2
+    },
+    "27": {
+      "x": 0,
+      "y": 60,
+      "w": 12,
+      "h": 7
+    },
+    "28": {
+      "x": 12,
+      "y": 60,
+      "w": 12,
+      "h": 7
+    },
+    "29": {
+      "x": 0,
+      "y": 67,
+      "w": 24,
+      "h": 4
+    },
+    "30": {
+      "x": 0,
+      "y": 71,
+      "w": 24,
+      "h": 7
+    },
+    "32": {
+      "x": 0,
+      "y": 78,
+      "w": 24,
+      "h": 2
+    },
+    "33": {
+      "x": 0,
+      "y": 80,
+      "w": 12,
+      "h": 7
+    },
+    "34": {
+      "x": 12,
+      "y": 80,
+      "w": 12,
+      "h": 7
+    },
+    "35": {
+      "x": 0,
+      "y": 87,
+      "w": 12,
+      "h": 4
+    },
+    "36": {
+      "x": 12,
+      "y": 87,
+      "w": 12,
+      "h": 4
+    },
+    "37": {
+      "x": 0,
+      "y": 95,
+      "w": 12,
+      "h": 7
+    },
+    "38": {
+      "x": 12,
+      "y": 95,
+      "w": 12,
+      "h": 7
+    },
+    "39": {
+      "x": 0,
+      "y": 102,
+      "w": 24,
+      "h": 2
+    },
+    "40": {
+      "x": 0,
+      "y": 104,
+      "w": 12,
+      "h": 7
+    },
+    "41": {
+      "x": 12,
+      "y": 104,
+      "w": 12,
+      "h": 7
+    },
+    "42": {
+      "x": 0,
+      "y": 111,
+      "w": 12,
+      "h": 7
+    },
+    "43": {
+      "x": 12,
+      "y": 111,
+      "w": 12,
+      "h": 7
+    },
+    "44": {
+      "x": 0,
+      "y": 120,
+      "w": 24,
+      "h": 7
+    },
+    "45": {
+      "x": 0,
+      "y": 177,
+      "w": 24,
+      "h": 2
+    },
+    "46": {
+      "x": 0,
+      "y": 179,
+      "w": 12,
+      "h": 7
+    },
+    "47": {
+      "x": 12,
+      "y": 179,
+      "w": 12,
+      "h": 7
+    },
+    "48": {
+      "x": 0,
+      "y": 186,
+      "w": 12,
+      "h": 7
+    },
+    "49": {
+      "x": 12,
+      "y": 186,
+      "w": 12,
+      "h": 7
+    },
+    "50": {
+      "x": 0,
+      "y": 193,
+      "w": 24,
+      "h": 7
+    },
+    "51": {
+      "x": 0,
+      "y": 211,
+      "w": 24,
+      "h": 7
+    },
+    "52": {
+      "x": 0,
+      "y": 91,
+      "w": 12,
+      "h": 4
+    },
+    "53": {
+      "x": 12,
+      "y": 91,
+      "w": 12,
+      "h": 4
+    },
+    "54": {
+      "x": 0,
+      "y": 200,
+      "w": 24,
+      "h": 7
+    },
+    "55": {
+      "x": 0,
+      "y": 207,
+      "w": 24,
+      "h": 4
+    },
+    "56": {
+      "x": 0,
+      "y": 118,
+      "w": 24,
+      "h": 2
+    },
+    "57": {
+      "x": 0,
+      "y": 127,
+      "w": 12,
+      "h": 7
+    },
+    "58": {
+      "x": 12,
+      "y": 127,
+      "w": 12,
+      "h": 7
+    },
+    "59": {
+      "x": 0,
+      "y": 134,
+      "w": 12,
+      "h": 7
+    },
+    "60": {
+      "x": 12,
+      "y": 134,
+      "w": 12,
+      "h": 7
+    },
+    "61": {
+      "x": 0,
+      "y": 141,
+      "w": 24,
+      "h": 7
+    },
+    "62": {
+      "x": 0,
+      "y": 148,
+      "w": 24,
+      "h": 3
+    },
+    "63": {
+      "x": 0,
+      "y": 151,
+      "w": 12,
+      "h": 4
+    },
+    "64": {
+      "x": 12,
+      "y": 151,
+      "w": 12,
+      "h": 4
+    },
+    "65": {
+      "x": 0,
+      "y": 155,
+      "w": 24,
+      "h": 4
+    },
+    "66": {
+      "x": 0,
+      "y": 159,
+      "w": 12,
+      "h": 7
+    },
+    "67": {
+      "x": 12,
+      "y": 159,
+      "w": 12,
+      "h": 7
+    },
+    "68": {
+      "x": 0,
+      "y": 166,
+      "w": 24,
+      "h": 7
+    },
+    "69": {
+      "x": 0,
+      "y": 173,
+      "w": 24,
+      "h": 4
+    }
+  },
+  "settings": {
+    "defaultTimeframe": {
+      "value": {
+        "from": "now()-30d",
+        "to": "now()"
+      },
+      "enabled": true
+    }
+  }
+}
